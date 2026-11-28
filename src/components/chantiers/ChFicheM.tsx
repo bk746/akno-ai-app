@@ -1,11 +1,11 @@
 /* passe 2 · Fiche chantier mobile (maquettes 05-Chantiers/chantier-fiche, -scroll, -journal) :
    en-tête carte satellite, statut, titre, client, adresse, 4 actions rondes, Avancement, Sur place, Photos, Documents liés, Notes, Journal. */
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Camera, ChevronsUpDown, FileText, Navigation, Phone, Plus, Share, MoreHorizontal } from "lucide-react"
+import { Camera, ChevronsUpDown, FileText, Navigation, Phone, Plus, Share } from "lucide-react"
 import { useC } from "../ui"
 import ChMap from "./ChMap"
 import { EmpAvatar } from "./parts"
-import { PushLayer, PushScroll, BackBtn } from "../m/MPage"
+import { PushLayer, PushScroll, BackBtn, TextAction } from "../m/MPage"
 import { LSec, LCard, DocLine, Timeline, useClientFactures } from "../m/Fiche"
 import { StDot, eurM, frShort } from "../m/DocRow"
 import { itineraryUrl } from "../../lib/geo"
@@ -55,11 +55,11 @@ export default function ChFicheM({ c, team, onClose, onEdit }: { c: Chantier; te
   }, [photos, facts, devis, team, st, c.created_at])
   const [sc, ss] = ST_C[late ? "upcoming" : st]
   const hasPos = c.lat != null && c.lng != null
-  const head = <div className="relative bg-[#000]" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+  const head = <div className="relative bg-[#fff]">
     <div className="pointer-events-none relative h-[230px] overflow-hidden">
       {hasPos ? <ChMap items={[{ id: c.id, lat: c.lat!, lng: c.lng!, color: st === "in_progress" ? "#30D158" : st === "upcoming" ? "#FF9F0A" : "#0A84FF", label: "" }]} selected={c.id} layer="sat" me={null} initial={{ lat: c.lat!, lng: c.lng!, zoom: 17 }} onSelect={() => {}} className="absolute inset-0" />
-        : <div className="absolute inset-0 bg-[linear-gradient(180deg,#2C2C2E,#1C1C1E)]" />}
-      <div aria-hidden className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
+        : <div className="absolute inset-0 bg-[linear-gradient(180deg,#E5E5EA,#F2F2F7)]" />}
+      <div aria-hidden className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/55 to-transparent" />
     </div>
     <div className="relative z-[1] -mt-10 rounded-t-[40px] bg-[#fff] px-5 pt-5">
       <label className="relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold" style={{ color: sc, background: ss }}>
@@ -79,8 +79,8 @@ export default function ChFicheM({ c, team, onClose, onEdit }: { c: Chantier; te
   </div>
   const ph = photos || [], shown = ph.slice(0, 6)
   return <PushLayer label={c.title} onClose={onClose} bg="#fff">
-    <PushScroll at={300} dark={false} padTop="max(calc(var(--sat) + 2px), 8px)" head={head} title={c.title} sub={c.client_nom || undefined}
-      left={<BackBtn on={onClose} />} right={<button type="button" onClick={onEdit} className="ak-caps flex h-9 items-center rounded-full px-4 text-[16px] font-semibold text-[#000]">Modifier</button>} right2={<button type="button" aria-label="Modifier le chantier" onClick={onEdit} className="ak-caps flex h-10 w-10 items-center justify-center rounded-full text-[#000]"><MoreHorizontal size={20} strokeWidth={2} /></button>}>
+    <PushScroll overlayNav titleCompactOnly at={248} dark={false} padTop="max(calc(var(--sat) + 2px), 8px)" head={head} title={c.title} sub={c.client_nom || undefined}
+      left={<BackBtn on={onClose} />} right={<TextAction on={onEdit} label="Modifier le chantier">Modifier</TextAction>}>
       <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { void addPhoto(e.target.files?.[0]); e.target.value = "" }} />
       <div className="akno-light bg-[#fff] px-5 pb-6">
         <LSec t="Avancement" aside={<span className="text-[15px] text-[#6E6E73]">{rangeLabel(c)}</span>} />

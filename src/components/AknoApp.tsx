@@ -441,6 +441,7 @@ function RecFull() {
     {!desk && <>
       <section><IH2 first t="À rappeler" />{todoS.length ? todoS.map((x, i) => <IRow key={x.id} first={i === 0} ini={initials(x.name)} name={x.name} red sub={x.tag || x.topic} time={x.day ? cap(x.day.toLowerCase()) : x.time} onClick={() => open(x)} />) : <div className="flex h-[64px] items-center gap-2 px-1 text-[15px] text-[#6E6E73]"><Check size={16} />Personne à rappeler. Tout est à jour.</div>}</section>
       <section><IH2 t="Appels récents" />{s.calls.length ? s.calls.filter(x => match(q, x.name, x.topic, x.note)).slice(0, 30).map((x, i) => <IRow key={x.id} first={i === 0} ini={initials(x.name)} name={x.name} sub={x.tag || x.topic} time={x.day ? cap(x.day.toLowerCase()) : x.time} onClick={() => open(x)} />) : <div className="flex h-[64px] items-center px-1 text-[15px] text-[#6E6E73]">Aucun appel pour l'instant.</div>}</section>
+      <div aria-hidden className="shrink-0" style={{ height: "var(--page-bottom)" }} />
     </>}
     {(desk || !acc?.integrations.twilio_number) && <div className={desk ? "col-span-2" : "mt-6"}>
       {!acc?.integrations.twilio_number && <div className={desk ? "mb-4" : ""}><ActivateReceptionniste home onActivated={() => modal({ kind: "recReglages" })} /></div>}

@@ -2,11 +2,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
+import { IOS_EASE_CSS } from "../../lib/motion"
 import { IosScroll } from "./IosScroll"
 
 export const SHEET_OVERLAP = 40
 const SNAP_VY = 520
-const SNAP_EASE = "cubic-bezier(0.32, 0.72, 0, 1)"
+const SNAP_EASE = IOS_EASE_CSS
 const TAP_SLOP = 8
 
 type Snap = { top: number; expandY: number }
@@ -77,17 +78,22 @@ export function DraggableSheet({
     if (!el || !s) return
     const ty = Math.min(0, Math.max(s.expandY, v))
     sheetTy.current = ty
+    const topPx = s.top + ty
     if (slide) {
-      el.style.transition = `transform 0.4s ${SNAP_EASE}`
+      el.style.willChange = "top"
+      el.style.transition = `top 0.4s ${SNAP_EASE}`
       const done = () => {
         el.style.transition = ""
+        el.style.willChange = "auto"
         el.removeEventListener("transitionend", done)
       }
       el.addEventListener("transitionend", done)
     } else {
       el.style.transition = "none"
+      el.style.willChange = "auto"
     }
-    el.style.transform = `translate3d(0,${ty}px,0)`
+    el.style.transform = "none"
+    el.style.top = `${topPx}px`
     syncScroll(ty)
   }
 

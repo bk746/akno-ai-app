@@ -213,6 +213,9 @@ button:active { transform: scale(.97); }
 [data-ios-scroll-header] .push-when-compact{display:none}
 [data-ios-scroll-header][data-compact] .push-when-top{display:none}
 [data-ios-scroll-header][data-compact] .push-when-compact{display:block}
+.push-title-compact-only [data-inline-title]{opacity:0}
+.push-title-compact-only[data-compact] [data-inline-title]{opacity:1}
+[data-push-layer] [data-ios-scroll-header]:not([data-compact]) [data-scroll-bar]{opacity:1}
 @layer components {
   [data-hit] { position: relative; }
   [data-hit]::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
@@ -226,6 +229,9 @@ label:focus-within input:focus-visible { outline: none; }
    --page-bottom : réserve en bas de CHAQUE zone qui défile sous la barre (barre + écart + marge de lecture)
    --sheet-bottom : bas des feuilles (pied de page, zone de saisie) au-dessus du home indicator */
 :root{--nav-h:56px;--nav-gap:calc(env(safe-area-inset-bottom,0px) + 8px);--page-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 16px);--sheet-bottom:max(var(--sab),16px)}
+@media (max-height: 700px) {
+  :root { --page-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 28px); }
+}
 .pb-page{padding-bottom:var(--page-bottom)!important}
 .pb-sheet{padding-bottom:var(--sheet-bottom)!important}
 /* champ focalisé ou ancre : jamais caché sous la barre flottante */
