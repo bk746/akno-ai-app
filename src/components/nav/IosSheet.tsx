@@ -4,7 +4,6 @@ import { createPortal } from "react-dom"
 import { animate, motion, useIsPresent, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
 import { FADE, SHEET_IOS, SNAP } from "../../lib/motion"
-import { scrollFieldIntoView } from "../../lib/useKeyboard"
 import { IosScroll } from "./IosScroll"
 
 const SHELL_MIN = .94
@@ -81,29 +80,9 @@ const scrollerOf = (el: HTMLElement | null, stop: HTMLElement) => {
   return null
 }
 
-function useScrollAboveFooter(sc: RefLike<HTMLDivElement | null>, ft: RefLike<HTMLDivElement | null>, footer: ReactNode) {
-  useEffect(() => {
-    const el = sc.current
-    if (!el || !footer) return
-    let t = 0
-    const reveal = () => {
-      const a = document.activeElement as HTMLElement | null
-      if (!a || !el.contains(a) || a === el) return
-      scrollFieldIntoView(a)
-    }
-    const onFocus = () => { clearTimeout(t); reveal(); t = window.setTimeout(reveal, 340) }
-    const vv = window.visualViewport, onVV = () => { clearTimeout(t); t = window.setTimeout(reveal, 60) }
-    el.addEventListener("focusin", onFocus); vv?.addEventListener("resize", onVV)
-    return () => { clearTimeout(t); el.removeEventListener("focusin", onFocus); vv?.removeEventListener("resize", onVV) }
-  }, [footer, sc, ft])
-}
-
-type RefLike<T> = { current: T }
-
 export default function IosSheet({ label, labelledBy, onClose, children, header, footer, bodyClassName = "", desk, z = 50, size = "auto", className = "", deskClass = "max-w-[480px]", style, handle = true, escape = true, dismissible = true, deskAlign = "center", role = "dialog", onEntered, scrollRef }: IosSheetProps) {
   const reduce = useReducedMotion()
-  const panel = useRef<HTMLDivElement>(null), sc = useRef<HTMLDivElement>(null), ft = useRef<HTMLDivElement>(null), id = useRef(0)
-  const [fh, setFh] = useState(0)
+  const panel = useRef<HTMLDivElement>(null), sc = useRef<HTMLDivElement>(null), id = useRef(0)
   const y = useMotionValue(0), open = useMotionValue(0)
   const scrimOp = useTransform(open, v => v * SCRIM)
   const close = useRef(onClose); close.current = onClose
@@ -112,14 +91,6 @@ export default function IosSheet({ label, labelledBy, onClose, children, header,
   const present = useRef(true); present.current = useIsPresent()
   const isTopRef = useRef(true)
   const framed = !!(header || footer)
-
-  useEffect(() => {
-    const f = ft.current; if (!f || !footer) return
-    const ro = new ResizeObserver(() => setFh(Math.ceil(f.getBoundingClientRect().height)))
-    ro.observe(f); return () => ro.disconnect()
-  }, [footer])
-
-  useScrollAboveFooter(sc, ft, footer)
 
   const [isTop, setTop] = useState(true), [under, setUnder] = useState(false)
   isTopRef.current = isTop
@@ -213,17 +184,15 @@ export default function IosSheet({ label, labelledBy, onClose, children, header,
       : { initial: { y: "100%" }, animate: { y: 0, transition: SHEET_IOS }, exit: { y: "100%", transition: SHEET_IOS } }
 
   const sab = "max(14px, env(safe-area-inset-bottom, var(--sab, 0px)))"
-  const padB = footer
-    ? (fh ? `calc(${fh}px + env(safe-area-inset-bottom, var(--sab, 0px)) + var(--kb-height, 0px))` : desk ? 104 : `calc(132px + var(--kb-height, 0px))`)
-    : desk ? undefined : `calc(max(28px, ${sab}) + var(--kb-height, 0px))`
+  const scrollPad = !desk && !footer ? `max(28px, ${sab})` : undefined
   const body = framed ? <>
     {!desk && <div aria-hidden className="mb-2 h-[5px] shrink-0" />}
     {header && <div className="shrink-0">{header}</div>}
-    <IosScroll ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} kb data-sheet-scroll className={bodyClassName}
-      style={footer || !desk ? { paddingBottom: padB, scrollPaddingBottom: padB } : undefined}>
+    <IosScroll ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} data-sheet-scroll className={bodyClassName}
+      style={scrollPad ? { paddingBottom: scrollPad, scrollPaddingBottom: scrollPad } : undefined}>
       {children}
     </IosScroll>
-    {footer && <div ref={ft} data-sheet-footer className={`kb-sheet-footer absolute inset-x-0 bottom-0 z-10 border-t border-white/[.07] bg-inherit ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`}
+    {footer && <div data-sheet-footer className={`shrink-0 border-t border-white/[.07] bg-inherit ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`}
       style={{ paddingBottom: desk ? undefined : sab, background: "inherit" }}>{footer}</div>}
   </> : children
 

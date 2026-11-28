@@ -19,7 +19,7 @@ export const TOAST = { type: "spring" as const, stiffness: 520, damping: 32, mas
 export const TOAST_TOP = { type: "spring" as const, stiffness: 380, damping: 30, mass: .8 }
 /** Suggestions : fade + scale 0,96 → 1, origine en haut. */
 export const POP = { type: "spring" as const, stiffness: 520, damping: 36, mass: .7 }
-/** Suivi du clavier (--kb). */
+/** Courbe ease iOS (feuilles, push). */
 export const KB_EASE = [.32, .72, 0, 1] as const
 /** Fiche poussée depuis une liste : ~450 ms, courbe iOS sans rebond (transform / opacity). */
 export const PUSH_LAYER = { duration: .45, ease: KB_EASE }

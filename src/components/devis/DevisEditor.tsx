@@ -39,16 +39,6 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
   /** devis créé : le parent ferme l'éditeur, confirme (toast) et ouvre le document */
   onCreated?: (d: Devis) => void; clients: CtInfo[] }) {
   const { s, desk, toast, put, flash } = useC()
-  const footRef = useRef<HTMLDivElement>(null)
-  const [footH, setFootH] = useState(168)
-  useLayoutEffect(() => {
-    const el = footRef.current
-    if (!el) return
-    const apply = () => setFootH(el.offsetHeight)
-    const ro = new ResizeObserver(apply)
-    ro.observe(el); apply()
-    return () => ro.disconnect()
-  }, [desk])
   const tv0 = CO.tvaNA ? 0 : Number(s.settings.tva) || 10
   const taux = tauxDef(s.settings.tarifs?.tauxHoraire)
   const init = req.initial
@@ -373,14 +363,14 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
   const acOn = (doc.meta.acompte ?? 30) > 0
   const setAc = (n: number) => setDoc(d => ({ ...d, meta: { ...d.meta, acompte: n, conditions: withAcompte(d.meta.conditions || "", n) } }))
   const qtyL = (x: EdLine) => `${fmtN(x.q)}${x.u === "h" ? " h" : ""} × ${fmtE(x.pu)}`
-  const mBody = <>
+  const mBody = <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex h-[54px] shrink-0 items-center justify-between px-5 pt-2.5">
       <button type="button" onClick={() => void close()} className="text-[17px] font-normal text-[#0A84FF] active:opacity-60">Annuler</button>
       <span className="truncate px-2 text-[17px] font-semibold text-[#000]">{label}</span>
       <button type="button" onClick={() => setPreview(true)} className="text-[17px] font-normal text-[#0A84FF] active:opacity-60">Aperçu</button>
     </div>
     {st === "error" && err && !errQuiet && <div role="alert" className="mx-5 mb-1 flex items-center gap-2 rounded-[14px] bg-[#FFE5E3] px-3.5 py-2.5 text-[14px] text-[#B3261E]"><AlertCircle size={15} className="shrink-0" /><span className="flex-1">{err}</span><button type="button" onClick={() => void saveNow()} className="font-semibold">Réessayer</button></div>}
-    <div data-devis-scroll data-kb-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5" style={{ paddingBottom: `calc(${footH}px + 24px + var(--kb-height, 0px))` }}>
+    <div data-devis-scroll className="ios-scroll min-h-0 flex-1 overscroll-contain px-5 pb-6">
       {restorePill}
       <StepM n={1} t="Client" first />
       <div className={cardM}>
@@ -448,10 +438,10 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
         <p className="px-1 text-[13px] leading-[18px] text-[#6E6E73]">Les mentions légales sont ajoutées automatiquement au devis.</p>
       </div>
     </div>
-    <div ref={footRef} data-devis-footer data-sheet-footer className="kb-sheet-footer absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#F2F2F7] via-[#F2F2F7] to-[rgba(242,242,247,0)] px-5 pt-5" style={{ paddingBottom: "max(12px, var(--sab))" }}>
+    <div data-devis-footer data-sheet-footer className="shrink-0 border-t border-[rgba(60,60,67,.12)] bg-[#F2F2F7] px-5 pt-5" style={{ paddingBottom: "max(12px, var(--sab))" }}>
       <button type="button" data-send-devis disabled={!doc.client.trim() || !doc.items.some(x => x.k !== "sec" && x.q * x.pu > 0)} onClick={() => void send()} className="flex h-[56px] w-full items-center justify-center rounded-full bg-[#0A84FF] text-[17px] font-semibold text-[#fff] active:scale-[.98] disabled:opacity-40 disabled:active:scale-100">Envoyer pour signature</button>
     </div>
-  </>
+  </div>
   const body = <>
     {header}
     {st === "error" && err && !errQuiet && <div role="alert" className="flex shrink-0 items-center gap-3 border-b border-[#FF453A]/20 bg-[#FF453A]/10 px-4 py-2.5 text-[13px] text-[#FFB4AF] lg:px-6"><AlertCircle size={15} className="shrink-0" /><span className="flex-1">{err}</span><button type="button" onClick={() => void saveNow()} className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-[12.5px] font-semibold text-white hover:bg-white/15">Réessayer</button></div>}
@@ -470,12 +460,11 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
         </aside>
       </div>
     </div> : <>
-      {/* fix clavier · plus de « + var(--kb) » ici : la feuille s'arrête déjà au clavier (ModalSheet), une seule compensation */}
-      <div data-devis-scroll data-kb-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5" style={{ paddingBottom: `calc(${footH}px + 24px + var(--kb-height, 0px))` }}>
+      <div data-devis-scroll className="ios-scroll min-h-0 flex-1 overscroll-contain px-4 pt-5 pb-6">
         {restorePill}
         <div className="space-y-8">{clientCard}{lines}{recap}</div>
       </div>
-      <div ref={footRef} data-devis-footer data-sheet-footer className="kb-sheet-footer absolute inset-x-0 bottom-0 z-10 border-t border-white/[.06] bg-[#0B0B0C] px-4 pt-2.5" style={{ paddingBottom: "max(10px, var(--sab))" }}>
+      <div data-devis-footer data-sheet-footer className="shrink-0 border-t border-white/[.06] bg-[#0B0B0C] px-4 pt-2.5" style={{ paddingBottom: "max(10px, var(--sab))" }}>
         <div className="flex items-center gap-2.5">
           <div className="min-w-0 flex-1" aria-label={`Total ${fmtE(T.ttc)} TTC`}>
             <div className="flex gap-2.5 truncate text-[11.5px] tabular-nums text-white/45"><span>HT {fmtE(T.ht)}</span>{!CO.tvaNA && <span>TVA {fmtE(T.tva)}</span>}{T.remise > 0 && <span>remise incluse</span>}</div>

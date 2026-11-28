@@ -2,22 +2,19 @@
 import { forwardRef, useEffect, type HTMLAttributes, type RefObject } from "react"
 
 export type IosScrollProps = HTMLAttributes<HTMLDivElement> & {
-  /** padding scroll clavier (data-kb-scroll) */
-  kb?: boolean
   /** réserve bas barre d’onglets (data-page-scroll) */
   page?: boolean
   flex?: boolean
 }
 
 export const IosScroll = forwardRef<HTMLDivElement, IosScrollProps>(function IosScroll(
-  { className = "", kb, page, flex = true, style, children, ...rest },
+  { className = "", page, flex = true, style, children, ...rest },
   ref,
 ) {
   return (
     <div
       ref={ref}
       data-ios-scroll
-      {...(kb ? { "data-kb-scroll": true } : {})}
       {...(page ? { "data-page-scroll": true } : {})}
       className={`ios-scroll ${flex ? "min-h-0 flex-1 flex-col" : ""} ${className}`.trim()}
       style={style}

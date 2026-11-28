@@ -1,7 +1,7 @@
 /* update53 · Confort mobile (iOS Safari, PWA, Android).
    1. Zoom bloqué : iOS ignore user-scalable=no depuis iOS 10, on coupe donc le pincement
       (gesture* + touchmove à plusieurs doigts, passive:false) sans toucher au défilement à un doigt.
-   2. Clavier virtuel : voir lib/useKeyboard.ts (--kb-height). */
+   2. Clavier : resize natif Capacitor + initKeyboard (scrollIntoView, scrollTo(0,0)). */
 import { initPress } from "./press"
 import { initKeyboard } from "./useKeyboard"
 
