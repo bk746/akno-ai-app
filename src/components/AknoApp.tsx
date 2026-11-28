@@ -925,7 +925,7 @@ function PageHead({ title, to }: { title: string; to: P }) {
 /* update66 · Clients (page chargée à la demande) */
 function ClP() {
   const { desk } = useC()
-  if (!desk) return <div data-page-scroll className="flex min-h-0 flex-1 flex-col bg-[#fff]"><ClientsPage /></div>
+  if (!desk) return <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#fff]"><ClientsPage /></div>
   return <div className="akno-light flex min-h-0 flex-1 flex-col bg-[#fff]"><ClientsPage head={<PageHead title="Clients" to="rec" />} /></div>
 }
 /* update65 · Équipe (page chargée à la demande) */

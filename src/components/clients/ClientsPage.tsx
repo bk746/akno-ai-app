@@ -2,7 +2,8 @@
    Liste (résumé, recherche, filtres, statut couleur de la carte), fiche (coordonnées, vignette satellite, 4 actions, chiffres, chantier en cours,
    historique automatique, documents), ajout / modification (ClientForm). Même style que la page Équipe (update65). Chargée à la demande. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { IosScroll, useIosScrollCompact } from "../nav/IosScroll"
 import { ChevronLeft, ChevronRight, FileText, Mail, MapPin, MessageSquare, Navigation, Phone, Plus, Search, UsersRound, X } from "lucide-react"
 import { lastTab } from "../nav/IosPage"
 import { takeEditClient } from "../m/Fiche"
@@ -37,12 +38,10 @@ function ClientsListM({ q, setQ, ready, list, shown, today, s0, cs, onAdd, onOpe
   cs: { missing: boolean }; onAdd: () => void; onOpen: (c: Client) => void; onSub: (c: Client) => string
 }) {
   const { go } = useC(), reduce = useReducedMotion(), scrollRef = useRef<HTMLDivElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLDivElement>(null)
+  useIosScrollCompact({ scrollRef, sentinelRef, headerRef: headRef, rootMargin: "0px 0px -40px 0px" })
   const drag = useRef<{ on: boolean; sx: number; pid: number }>({ on: false, sx: 0, pid: -1 })
-  const { scrollY } = useScroll({ container: scrollRef })
-  const barBg = useTransform(scrollY, [8, 48], [0, 1])
-  const titleSc = useTransform(scrollY, [0, 52], [1, .78])
-  const titleY = useTransform(scrollY, [0, 52], [0, -6])
-  const titleOp = useTransform(scrollY, [28, 48], [0, 1])
   const sorted = useMemo(() => [...shown].sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" })), [shown])
   const groups = useMemo(() => {
     const out: [string, Client[]][] = []
@@ -67,26 +66,27 @@ function ClientsListM({ q, setQ, ready, list, shown, today, s0, cs, onAdd, onOpe
 
   return <div className="relative flex min-h-0 flex-1 flex-col bg-[#fff] text-[#000]">
     <div role="presentation" className="absolute left-0 top-0 z-30 h-full w-6 touch-none" onPointerDown={onEdgeDown} onPointerMove={onEdgeMove} onPointerUp={onEdgeUp} onPointerCancel={onEdgeUp} />
-    <motion.div className="sticky top-0 z-20 shrink-0 bg-[#fff]" style={{ paddingTop: "max(calc(var(--sat) - 5px), 6px)" }}>
-      <motion.div aria-hidden className="pointer-events-none absolute inset-0 border-b border-[rgba(60,60,67,.12)] bg-[rgba(255,255,255,.92)] backdrop-blur-[20px]" style={{ opacity: barBg }} />
+    <div ref={headRef} data-ios-scroll-header className="sticky top-0 z-20 shrink-0 bg-[#fff]" style={{ paddingTop: "max(calc(var(--sat) - 5px), 6px)" }}>
+      <div data-scroll-bar aria-hidden className="pointer-events-none absolute inset-0 border-b border-[rgba(60,60,67,.12)] bg-[rgba(255,255,255,.92)] backdrop-blur-[20px]" />
       <div className="relative flex h-11 items-center justify-between px-3">
         <motion.button type="button" aria-label="Retour" whileTap={{ scale: .9 }} onClick={back} className="flex h-11 w-11 items-center justify-center text-[#0A84FF] [-webkit-tap-highlight-color:transparent]"><ChevronLeft size={28} strokeWidth={2.15} /></motion.button>
-        <motion.span className="pointer-events-none absolute inset-x-16 truncate text-center text-[17px] font-semibold text-[#000]" style={{ opacity: titleOp }}>Clients</motion.span>
+        <span data-inline-title className="pointer-events-none absolute inset-x-16 truncate text-center text-[17px] font-semibold text-[#000]">Clients</span>
         <motion.button type="button" aria-label="Ajouter un client" whileTap={{ scale: .9 }} disabled={cs.missing} onClick={() => { void hapticTap(); onAdd() }} className="flex h-11 w-11 items-center justify-center text-[#0A84FF] disabled:opacity-35 [-webkit-tap-highlight-color:transparent]"><Plus size={26} strokeWidth={2.2} /></motion.button>
       </div>
       <div className="relative px-4 pb-2 pt-1">
-        <motion.h1 className="origin-left text-[34px] font-bold leading-[41px] tracking-[-0.03em] text-[#000]" style={reduce ? undefined : { scale: titleSc, y: titleY }}>Clients</motion.h1>
+        <h1 className="ios-large-title text-[34px] font-bold leading-[41px] tracking-[-0.03em] text-[#000]">Clients</h1>
         <label className="mt-2 flex h-9 items-center gap-1.5 rounded-[10px] bg-[rgba(118,118,128,.12)] px-2.5 text-[#8E8E93]">
           <Search size={17} strokeWidth={2} /><input type="search" enterKeyHint="search" aria-label="Rechercher un client" placeholder="Rechercher" value={q} onChange={e => setQ(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-[#000] outline-none placeholder:text-[#8E8E93]" />
           {q && <button type="button" aria-label="Effacer la recherche" onClick={() => setQ("")} className="text-[#8E8E93]"><X size={16} /></button>}
         </label>
       </div>
-    </motion.div>
-    <div ref={scrollRef} data-page-scroll className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain will-change-transform">
+    </div>
+    <IosScroll ref={scrollRef} page>
+      <div ref={sentinelRef} data-ios-scroll-sentinel aria-hidden />
       {!ready ? <p className="px-4 py-8 text-[15px] text-[#6E6E73]">Chargement…</p> : !shown.length ? <p className="px-4 py-12 text-center text-[15px] leading-[21px] text-[#6E6E73]">{q ? `Aucun client pour « ${q} »` : !list.length ? "Les clients de vos devis et de vos appels apparaissent ici tout seuls. Touchez + pour en ajouter un." : "Aucun client pour l'instant."}</p> : <>
         {groups.map(([l, rows]) => <section key={l}>
           <motion.div id={`cl-l-${l}`} className="sticky top-0 z-10 bg-[#F2F2F7] px-4 py-1.5 text-[13px] font-semibold leading-4 text-[#6E6E73] shadow-[inset_0_-0.5px_0_rgba(60,60,67,.12)]">{l}</motion.div>
-          {rows.map((c, i) => <div key={c.key} className="relative">
+          {rows.map((c, i) => <div key={c.key} className="ios-list-row ios-list-row--52 relative">
             <button type="button" onClick={() => { void hapticTap(); onOpen(c) }} aria-label={c.name} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left active:bg-black/[.04] [-webkit-tap-highlight-color:transparent]">
               <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold text-white" style={{ background: clientColor(c.name) }}>{initials(c.name)}</span>
               <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-normal leading-[22px] text-[#000]">{c.name}</span><span className="block truncate text-[14px] leading-[19px] text-[#6E6E73]">{onSub(c)}</span></span>
@@ -98,7 +98,7 @@ function ClientsListM({ q, setQ, ready, list, shown, today, s0, cs, onAdd, onOpe
         <p className="py-8 text-center text-[15px] text-[#6E6E73]">{shown.length} client{shown.length > 1 ? "s" : ""}</p>
       </>}
       <div aria-hidden style={{ height: "max(24px, var(--sab))" }} />
-    </div>
+    </IosScroll>
     {groups.length > 0 && <nav aria-label="Index alphabétique" className="pointer-events-none absolute right-1 top-[calc(var(--sat)+132px)] bottom-[max(48px,var(--sab))] z-10 flex w-4 flex-col items-center justify-center">
       {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(l => <button key={l} type="button" tabIndex={-1} onClick={() => jump(l)} className={`pointer-events-auto text-[10px] font-semibold leading-[15px] ${has.has(l) ? "text-[#0A84FF]" : "text-[#C7C7CC]"}`}>{l}</button>)}
     </nav>}

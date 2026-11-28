@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Check, ChevronRight, CircleCheck, FileText, Link2, Mail, MessageSquareText, Phone, PhoneCall, Repeat2, RotateCcw, ShieldCheck } from "lucide-react"
 import IosSheet from "../nav/IosSheet"
+import { IosScroll } from "../nav/IosScroll"
 import { useC, type QAi } from "../ui"
 import { dueOf, isLate, isUnpaid, refreshFactures, useFacturesLite, type FactureLite } from "../../lib/facturesLite"
 import { useProfile } from "../../lib/profile"
@@ -137,7 +138,7 @@ export function RelanceSendSheet({ f, onClose }: { f: FactureLite; onClose: () =
   return <IosSheet label="Relance" onClose={onClose} size="large" className="rounded-t-[22px]">
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center justify-between px-4 pt-2"><button type="button" onClick={onClose} className="text-[17px] text-[#000]">Annuler</button><span className="text-[17px] font-semibold">Relance</span><span className="w-[60px]" /></div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+      <IosScroll className="px-4 pb-6">
         <div className="px-1 pt-2 text-[12px] font-semibold uppercase tracking-[.04em] text-[#6E6E73]">Facture {f.numero}</div>
         <div className="px-1 text-[28px] font-bold leading-[34px] tracking-[-0.02em]">{f.client_nom || "Client"}</div>
         <div className="px-1 text-[15px]"><span className="font-semibold">{due}</span> · <span style={{ color: late ? RED : ORANGE }}>{lateLabel(f)}</span></div>
@@ -159,7 +160,7 @@ export function RelanceSendSheet({ f, onClose }: { f: FactureLite; onClose: () =
             <span aria-hidden className="relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors" style={{ background: link && pay ? "#000" : "rgba(120,120,128,.16)" }}><span className="absolute top-[2px] h-[27px] w-[27px] rounded-full bg-[#fff] shadow-[0_3px_8px_rgba(0,0,0,.15)] transition-all" style={{ left: link && pay ? 22 : 2 }} /></span></button>
         </div>}
         {err && <div role="alert" className="mt-3 rounded-[12px] bg-[#E0221B]/10 px-4 py-3 text-[14px]" style={{ color: RED }}>{err}</div>}
-      </div>
+      </IosScroll>
       <div className="shrink-0 px-4 pt-2" style={{ paddingBottom: "var(--sheet-bottom)" }}>
         <motion.button type="button" whileTap={{ scale: .97 }} onClick={submit} disabled={busy || canal === "appel" || !to} className="flex h-[52px] w-full items-center justify-center rounded-full bg-[#000] text-[17px] font-semibold text-[#fff] disabled:opacity-35">{busy ? "Envoi…" : canal === "appel" ? "Bientôt disponible" : "Envoyer la relance"}</motion.button>
       </div>
@@ -182,7 +183,7 @@ export function RelanceHistorySheet({ f, onClose, onSend }: { f: FactureLite; on
   return <IosSheet label="Historique de la relance" onClose={onClose} size="large">
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center justify-between px-4 pt-2"><button type="button" onClick={onClose} className="text-[17px] text-[#000]">Fermer</button><span className="text-[17px] font-semibold">Historique</span><span className="w-[52px]" /></div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+      <IosScroll className="px-4 pb-6">
         <div className="px-1 pt-2 text-[12px] font-semibold uppercase tracking-[.04em] text-[#6E6E73]">Facture {f.numero}</div>
         <div className="px-1 text-[28px] font-bold leading-[34px] tracking-[-0.02em]">{f.client_nom || "Client"}</div>
         <div className="px-1 text-[15px] text-[#6E6E73]">{f.objet ? `${f.objet} · ` : ""}{eur(dueOf(f))}</div>
@@ -193,7 +194,7 @@ export function RelanceHistorySheet({ f, onClose, onSend }: { f: FactureLite; on
           </div>)}
         </div>
         {paid && <div className="mt-3 flex items-center gap-3 rounded-[16px] bg-[#fff] px-4 py-3"><CircleCheck size={22} color={BLUE} /><div><div className="text-[15px] font-semibold">Réglée{sent ? ` après ${sent} relance${sent > 1 ? "s" : ""}` : ""}</div><div className="text-[13px] text-[#6E6E73]">Merci de votre suivi</div></div></div>}
-      </div>
+      </IosScroll>
       {!paid && <div className="shrink-0 px-4 pt-2" style={{ paddingBottom: "var(--sheet-bottom)" }}><motion.button type="button" whileTap={{ scale: .97 }} onClick={onSend} className="flex h-[52px] w-full items-center justify-center rounded-full bg-[#000] text-[17px] font-semibold text-[#fff]">Relancer maintenant</motion.button></div>}
     </div>
   </IosSheet>

@@ -1,11 +1,6 @@
-/* Refonte iOS (DA Designer) · gabarit commun des pages à onglet sur mobile.
-   - Barre de navigation : titre à gauche (22 pt) + capsule en verre clair à droite (+ · action · …).
-     Au défilement, le titre se replie (réduction + centrage façon « large title » iOS) et la barre devient translucide floutée.
-   - Sélecteur (segmented) optionnel sous la barre, puis le haut de page noir : bot, état, chiffre clé.
-   - Contenu dans une feuille blanche (coins 40, poignée), DraggableSheet jusqu'en bas (rebond compris).
-   Animations : transform / opacity uniquement ; prefers-reduced-motion → feuille en haut, scroll interne. */
-import { useRef, type ReactNode } from "react"
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
+/* Gabarit commun des pages à onglet sur mobile : haut fixe, feuille blanche déplaçable, défilement natif. */
+import { useEffect, useRef, type ReactNode } from "react"
+import { motion } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
 import { DraggableSheet } from "./DraggableSheet"
 
@@ -22,16 +17,26 @@ export function Capsule({ items }: { items: CapsBtn[] }) {
 }
 
 export function NavBar({ title, caps, lead, scroller, compact }: { title: ReactNode; caps?: CapsBtn[]; lead?: ReactNode; scroller: React.RefObject<HTMLDivElement | null>; compact?: boolean }) {
-  const reduce = useReducedMotion()
-  const { scrollY } = useScroll({ container: scroller as React.RefObject<HTMLElement> })
-  const bg = useTransform(scrollY, [24, 64], [0, 1])
-  const sc = useTransform(scrollY, [0, 56], [1, .78])
-  const tx = useTransform(scrollY, [0, 56], [0, 4])
-  return <div data-mobile-head className="sticky top-0 z-20 shrink-0 pb-1.5" style={{ paddingTop: "max(calc(var(--sat) - 5px), 6px)" }}>
-    <motion.div aria-hidden className="absolute inset-0 border-b border-white/[.08] bg-black/70 backdrop-blur-[20px] backdrop-saturate-150" style={{ opacity: bg }} />
+  const headRef = useRef<HTMLDivElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = scroller.current, head = headRef.current
+    if (!root || compact) return
+    const sent = root.querySelector("[data-ios-scroll-sentinel]")
+    if (!sent) return
+    const io = new IntersectionObserver(([e]) => {
+      if (!head) return
+      if (e.isIntersecting) head.removeAttribute("data-compact")
+      else head.setAttribute("data-compact", "true")
+    }, { root, threshold: 0, rootMargin: "0px 0px -16px 0px" })
+    io.observe(sent)
+    return () => io.disconnect()
+  }, [scroller, compact])
+  return <div ref={headRef} data-ios-scroll-header data-mobile-head className="sticky top-0 z-20 shrink-0 pb-1.5" style={{ paddingTop: "max(calc(var(--sat) - 5px), 6px)" }}>
+    <div data-scroll-bar aria-hidden className="pointer-events-none absolute inset-0 border-b border-white/[.08] bg-black/70 backdrop-blur-[20px] backdrop-saturate-150" />
     <div className="relative flex h-9 items-center gap-2 px-5">
       {lead}
-      <motion.h1 className={`min-w-0 flex-1 origin-left truncate font-semibold tracking-[-0.01em] text-[#fff] ${compact ? "text-[17px]" : "text-[22px] leading-7"}`} style={reduce || compact ? undefined : { scale: sc, y: tx }}>{title}</motion.h1>
+      <h1 className={`min-w-0 flex-1 truncate font-semibold tracking-[-0.01em] text-[#fff] ios-large-title ${compact ? "text-[17px]" : "text-[22px] leading-7"}`}>{title}</h1>
       {caps && <Capsule items={caps} />}
     </div>
   </div>
@@ -43,14 +48,13 @@ export const noteTab = (p: string) => { if (p === "rec" || p === "ag" || p === "
 export const lastTab = () => lastTabP
 
 export function IosPage({ title, caps, mid, hero, chips, children, lead, sheetTop, spacer, flush, heroPt }: { heroPt?: number; title: ReactNode; caps?: CapsBtn[]; mid?: ReactNode; hero?: ReactNode; chips?: ReactNode; children: ReactNode; lead?: ReactNode; sheetTop?: number
-  /** hauteur noire sous le sélecteur quand il n'y a pas de haut de page (défaut 14 / 18) ; flush : contenu de la feuille sans marge latérale */
   spacer?: number; flush?: boolean }) {
   const headRef = useRef<HTMLDivElement>(null)
   const heroRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pt = heroPt ?? (mid ? 18 : 52), pb = sheetTop ?? (mid ? 52 : 74)
 
-  return <div data-page-scroll data-ios-drag-sheet className="ak-page relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black">
+  return <div data-ios-drag-sheet className="ak-page relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black">
     <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full h-[100vh] bg-black" />
     <div ref={headRef} className="relative z-30 shrink-0 bg-black">
       <NavBar title={title} caps={caps} lead={lead} scroller={scrollRef} />
@@ -84,17 +88,16 @@ export const Chip = ({ I, l, on, dis }: { I: any; l: string; on: () => void; dis
   <motion.button type="button" whileTap={{ scale: .95 }} disabled={dis} onClick={() => { void hapticTap(); on() }} data-qa={l}
     className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[rgba(118,118,128,.12)] px-3.5 text-[14px] font-medium text-[#1C1C1E] disabled:opacity-35 [-webkit-tap-highlight-color:transparent]"><I size={16} strokeWidth={1.75} />{l}</motion.button>
 
-/** Ligne de liste iOS (maquette Réception) : avatar, nom (rouge si à rappeler), motif, heure, bouton « i ».
- *  Toucher la ligne = action principale (appel si href tel:), « i » = fiche. Zone tactile ≥ 44 pt. */
+/** Ligne de liste iOS (maquette Réception) : avatar, nom, motif, heure. */
 export function IRow({ ini, name, red, sub, time, href, onClick, onInfo, first, infoLabel }: { ini: string; name: string; red?: boolean; sub?: ReactNode; time?: ReactNode; href?: string; onClick?: () => void; onInfo?: () => void; first?: boolean; infoLabel?: string }) {
   const body = <>
     <span data-av aria-hidden className="mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold">{ini}</span>
-    <span className={`flex min-h-[60px] min-w-0 flex-1 items-center ${first ? "" : "border-t border-[rgba(60,60,67,.16)]"}`}>
+    <span className={`flex min-h-[60px] min-w-0 flex-1 items-center ios-list-row ios-list-row--60 ${first ? "" : "border-t border-[rgba(60,60,67,.16)]"}`}>
       <span className="min-w-0 flex-1 py-2"><span className="block truncate text-[17px] font-semibold leading-[22px] tracking-[-0.01em]" style={{ color: red ? "var(--ak-red)" : "#000" }}>{name}</span>{sub && <span className="block truncate text-[15px] leading-5 text-[#6E6E73]">{sub}</span>}</span>
       {time && <span className="ml-2 shrink-0 text-[15px] tabular-nums text-[#6E6E73]">{time}</span>}
       {onInfo && <span className="w-[50px] shrink-0" />}
     </span></>
-  const cls = "relative flex w-full items-center pl-1 text-left [-webkit-tap-highlight-color:transparent] active:bg-black/[.03]"
+  const cls = "ios-list-row relative flex w-full items-center pl-1 text-left [-webkit-tap-highlight-color:transparent] active:bg-black/[.03]"
   return <div className="relative">
     {href ? <a href={href} onClick={() => { void hapticTap(); onClick?.() }} className={cls}>{body}</a> : <button type="button" onClick={() => { void hapticTap(); onClick?.() }} className={cls}>{body}</button>}
     {onInfo && <button type="button" aria-label={infoLabel || `Fiche de ${name}`} onClick={() => { void hapticTap(); onInfo() }} className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center [-webkit-tap-highlight-color:transparent]">

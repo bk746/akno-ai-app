@@ -3,10 +3,11 @@
    - Push / IosPush : voir ../nav/IosPush.tsx (transition + masquage barre d'onglets).
    - MHead : barre compacte (titre + sous-titre centrés) qui apparaît au défilement des fiches. */
 import { useContext, useEffect, useRef, type ReactNode } from "react"
-import { motion, useScroll, useTransform } from "motion/react"
+import { motion } from "motion/react"
 import { ChevronLeft } from "lucide-react"
 import { hapticTap } from "../../lib/haptics"
 import { PushCloseCtx, IosPush, PushLayer, usePushClose } from "../nav/IosPush"
+import { IosScroll, useIosScrollCompact } from "../nav/IosScroll"
 
 export { IosPush, PushLayer, usePushClose }
 
@@ -35,23 +36,28 @@ export function useDarkNav(on: boolean) {
 /** zone qui défile d'un écran poussé, avec barre compacte (titre centré) qui apparaît après `at` points */
 export function PushScroll({ children, head, at = 160, dark, left, right, right2, title, sub, padTop, noFoot }: { padTop?: string; noFoot?: boolean; children: ReactNode; head?: ReactNode; at?: number; dark?: boolean; left?: ReactNode; right?: ReactNode; right2?: ReactNode; title?: ReactNode; sub?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { scrollY } = useScroll({ container: ref })
-  const op = useTransform(scrollY, [at - 30, at], [0, 1]), op0 = useTransform(op, v => 1 - v)
-  const dispR = useTransform(op, v => v > .98 ? "none" : "block"), dispR2 = useTransform(op, v => v < .02 ? "none" : "block")
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const headBarRef = useRef<HTMLDivElement>(null)
+  useIosScrollCompact({ scrollRef: ref, sentinelRef, headerRef: headBarRef, rootMargin: "0px 0px -8px 0px" })
+  const light = dark === false
   return <div className="relative flex min-h-0 flex-1 flex-col">
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-[50]" style={{ paddingTop: padTop || (dark ? "max(calc(var(--sat) + 5px), 6px)" : "max(calc(var(--sat) - 7px), 6px)") }}>
-      <motion.div aria-hidden className={`absolute inset-0 ${dark === false ? "border-b border-[rgba(60,60,67,.16)] bg-[rgba(255,255,255,.86)]" : "bg-[#000]"} backdrop-blur-[20px]`} style={{ opacity: op }} />
+    <div ref={headBarRef} data-ios-scroll-header className="pointer-events-none absolute inset-x-0 top-0 z-[50]" style={{ paddingTop: padTop || (dark ? "max(calc(var(--sat) + 5px), 6px)" : "max(calc(var(--sat) - 7px), 6px)") }}>
+      <div data-scroll-bar aria-hidden className={`absolute inset-0 ${light ? "border-b border-[rgba(60,60,67,.16)] bg-[rgba(255,255,255,.86)] backdrop-blur-[20px]" : "bg-[#000]"}`} />
       <div className={`relative flex h-[52px] items-center justify-between pb-1 ${dark ? "px-5" : "px-3"}`}>
         <span className="pointer-events-auto">{left}</span>
-        {title && <motion.div className="absolute inset-x-20 text-center" style={{ opacity: op }}><div className={`truncate text-[17px] font-semibold leading-[22px] ${dark === false ? "text-[#000]" : "text-[#fff]"}`}>{title}</div>{sub && <div className={`truncate text-[13px] leading-4 ${dark === false ? "text-[#6E6E73]" : "text-[rgba(235,235,245,.6)]"}`}>{sub}</div>}</motion.div>}
-        {right2 ? <span className="relative"><motion.span className="pointer-events-auto block" style={{ opacity: op0, display: dispR }}>{right}</motion.span><motion.span className="pointer-events-auto absolute right-0 top-1/2 -translate-y-1/2" style={{ opacity: op, display: dispR2 }}>{right2}</motion.span></span> : <span className="pointer-events-auto">{right}</span>}
+        {title && <div data-inline-title className="absolute inset-x-20 text-center"><div className={`truncate text-[17px] font-semibold leading-[22px] ${light ? "text-[#000]" : "text-[#fff]"}`}>{title}</div>{sub && <div className={`truncate text-[13px] leading-4 ${light ? "text-[#6E6E73]" : "text-[rgba(235,235,245,.6)]"}`}>{sub}</div>}</div>}
+        {right2 ? <span className="relative pointer-events-auto">
+          <span className="push-when-top">{right}</span>
+          <span className="push-when-compact absolute right-0 top-1/2 -translate-y-1/2">{right2}</span>
+        </span> : <span className="pointer-events-auto">{right}</span>}
       </div>
     </div>
-    <div ref={ref} data-page-scroll className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
+    <IosScroll ref={ref} page>
       {head}
+      <div ref={sentinelRef} data-ios-scroll-sentinel aria-hidden style={{ height: 1, marginTop: Math.max(0, at - 48) }} />
       {children}
       {!noFoot && <div aria-hidden style={{ height: "var(--page-bottom)" }} />}
-    </div>
+    </IosScroll>
   </div>
 }
 
@@ -62,11 +68,11 @@ export function MListPage({ title, onBack, children }: { title: string; onBack: 
       <BackBtn on={onBack} />
       <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold leading-7 tracking-[-0.01em] text-[#fff]">{title}</h1>
     </div>
-    <div data-page-scroll className="ak-sheet akno-light min-h-0 flex-1 overflow-y-auto px-4 pt-2">
+    <IosScroll page className="ak-sheet akno-light px-4 pt-2">
       <div aria-hidden className="ak-grab mb-2" />
       {children}
       <div aria-hidden style={{ height: "var(--page-bottom)" }} />
-    </div>
+    </IosScroll>
   </div>
 }
 

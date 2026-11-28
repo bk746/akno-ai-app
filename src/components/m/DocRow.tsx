@@ -18,7 +18,7 @@ export const MAv = ({ n, size = 40 }: { n: string; size?: number }) =>
   <span data-av aria-hidden className="flex shrink-0 items-center justify-center rounded-full font-semibold text-[#fff]" style={{ width: size, height: size, fontSize: size * .375, background: "linear-gradient(180deg,#A2A2A7,#7C7C81)" }}>{ini(n)}</span>
 
 export function DocRow({ name, red, sub, amount, st, onClick, first, label }: { name: string; red?: boolean; sub: ReactNode; amount: string; st?: ReactNode; onClick?: () => void; first?: boolean; label?: string }) {
-  return <button type="button" aria-label={label} onClick={() => { void hapticTap(); onClick?.() }} className="flex h-[68px] w-full items-center pl-1 text-left [-webkit-tap-highlight-color:transparent] active:bg-black/[.03]">
+  return <button type="button" aria-label={label} onClick={() => { void hapticTap(); onClick?.() }} className="ios-list-row flex h-[68px] w-full items-center pl-1 text-left [-webkit-tap-highlight-color:transparent] active:bg-black/[.03]">
     <span className="mr-3"><MAv n={name} /></span>
     <span className={`flex h-full min-w-0 flex-1 items-center ${first ? "" : "border-t border-[rgba(60,60,67,.16)]"}`}>
       <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-medium leading-[22px] tracking-[-0.01em]" style={{ color: red ? "#E0221B" : "#000" }}>{name}</span><span className="block truncate text-[15px] leading-5 text-[#6E6E73]">{sub}</span></span>

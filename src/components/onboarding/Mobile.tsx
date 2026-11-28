@@ -1,5 +1,6 @@
 /* update61 · Briques des écrans d'inscription au style de la maquette (noir premium, colonne centrée, bouton blanc en bas). */
 import type { ReactNode } from "react"
+import { IosScroll } from "../nav/IosScroll"
 import { motion } from "motion/react"
 import { ChevronLeft, Check } from "lucide-react"
 import { EASE, Spinner } from "../auth/fields"
@@ -8,7 +9,7 @@ export function MScreen({ children, back, footer, center }: { children: ReactNod
   return <div className="flex min-h-[100dvh] flex-col bg-black text-white antialiased" style={{ paddingTop: "max(env(safe-area-inset-top), 12px)", paddingBottom: "calc(max(var(--sab), 16px) + var(--kb-height, 0px))" }}>
     <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6">
       <div className="h-11">{back && <button type="button" onClick={back} aria-label="Retour" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/[.06]"><ChevronLeft size={24} strokeWidth={2} /></button>}</div>
-      <div data-kb-scroll className={`flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-y-contain ${center ? "items-center justify-center text-center" : ""}`} style={{ scrollPaddingBottom: "calc(88px + var(--kb-height, 0px))" }}>{children}</div>
+      <IosScroll kb className={center ? "items-center justify-center text-center" : ""} style={{ scrollPaddingBottom: "calc(88px + var(--kb-height, 0px))" }}>{children}</IosScroll>
       {footer && <div className="shrink-0 pt-6">{footer}</div>}
     </div>
   </div>

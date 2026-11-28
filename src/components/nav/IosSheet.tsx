@@ -5,6 +5,7 @@ import { animate, motion, useIsPresent, useMotionValue, useMotionValueEvent, use
 import { hapticTap } from "../../lib/haptics"
 import { FADE, SHEET_IOS, SNAP } from "../../lib/motion"
 import { scrollFieldIntoView } from "../../lib/useKeyboard"
+import { IosScroll } from "./IosScroll"
 
 const SHELL_MIN = .94
 const SHELL_R = 12
@@ -218,10 +219,10 @@ export default function IosSheet({ label, labelledBy, onClose, children, header,
   const body = framed ? <>
     {!desk && <div aria-hidden className="mb-2 h-[5px] shrink-0" />}
     {header && <div className="shrink-0">{header}</div>}
-    <div ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} data-sheet-scroll data-kb-scroll className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain ${bodyClassName}`}
+    <IosScroll ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} kb data-sheet-scroll className={bodyClassName}
       style={footer || !desk ? { paddingBottom: padB, scrollPaddingBottom: padB } : undefined}>
       {children}
-    </div>
+    </IosScroll>
     {footer && <div ref={ft} data-sheet-footer className={`kb-sheet-footer absolute inset-x-0 bottom-0 z-10 border-t border-white/[.07] bg-inherit ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`}
       style={{ paddingBottom: desk ? undefined : sab, background: "inherit" }}>{footer}</div>}
   </> : children
