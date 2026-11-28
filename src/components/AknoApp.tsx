@@ -854,7 +854,7 @@ function DevFac() {
   return <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
     <motion.div className="flex min-h-0 min-w-0 flex-1 flex-col" initial={false} animate={!reduce && list ? { x: "-28%", opacity: .85 } : { x: 0, opacity: 1 }} transition={reduce ? { duration: .16 } : PUSH} style={{ pointerEvents: list ? "none" : undefined }}>
       {desk ? <Shell k="dev" label={<><Dot c={mode === "fac" ? "#FF9F0A" : mode === "rel" ? "#FF3B30" : "#007AFF"} />{mode === "dev" ? "Devis" : mode === "fac" ? "À encaisser" : "Relances"}</>} fig={v.fig} sub={v.sub} actions={mode === "rel" ? dv.actions.filter(x => x.I === Plus) : v.actions} mid={<DocSwitch mode={mode} onPick={setMode} />} bodyKey={mode} alts={others}>{v.body}</Shell>
-        : <Shell k="dev" label={mode === "rel" ? null : mode === "dev" ? dv.mlabel : fv.mlabel} fig={mode === "dev" ? dv.mfig : mode === "fac" ? fv.mfig : rv.fig} sub={mode === "dev" ? dv.msub : mode === "fac" ? fv.msub : rv.sub} sheetTop={mode === "rel" ? 40 : 52}
+        : <Shell k="dev" midBelowHero heroPt={24} label={mode === "rel" ? null : mode === "dev" ? dv.mlabel : fv.mlabel} fig={mode === "dev" ? dv.mfig : mode === "fac" ? fv.mfig : rv.fig} sub={mode === "dev" ? dv.msub : mode === "fac" ? fv.msub : rv.sub} sheetTop={mode === "rel" ? 40 : 52}
           actions={[{ I: Plus, l: mode === "fac" ? "Nouvelle facture" : "Nouveau devis", on: mode === "fac" ? fv.actions[0].on : dv.actions[0].on }]} mid={<DocSwitch mode={mode} onPick={setMode} />} bodyKey={mode} alts={others.map(o => ({ ...o, children: o.key === "dev" ? dv.mbody : o.key === "fac" ? fv.mbody : rv.body }))}>{mode === "dev" ? dv.mbody : mode === "fac" ? fv.mbody : rv.body}</Shell>}
     </motion.div>
     <AnimatePresence>
