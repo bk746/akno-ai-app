@@ -127,6 +127,16 @@ const isUuidL = (x: string) => /^[0-9a-f-]{36}$/i.test(x)
 const ckey = (n: string) => n.replace(/^(M\.|Mme|Chantier)\s*/, "").trim().split(" ").slice(-1)[0].toLowerCase()
 const findC = (n: string) => CL.find(c => c.key === ckey(n))
 const tel = (n: string) => { const p = PHONES.get(n); if (p) return p; const f = findC(n); if (f) return f.phone.replace(/ /g, ""); return "" } // update44 : plus de faux numéro inventé quand le client n'a pas de téléphone connu
+const telIntl = (raw?: string) => {
+  if (!raw) return ""
+  const d = String(raw).replace(/[^\d+]/g, "")
+  if (d.startsWith("+") && d.length >= 10) return d
+  if (d.startsWith("0033")) return `+${d.slice(2)}`
+  if (d.startsWith("33") && d.length >= 11) return `+${d}`
+  if (/^0[1-9]\d{8}$/.test(d)) return `+33${d.slice(1)}`
+  return ""
+}
+const callTelHref = (x: Call) => { const e = telIntl(x.phone || tel(x.name)); return e ? `tel:${e}` : "" }
 
 function Side() {
   const { page, go, s } = useC(), rr = useRights(), role = useAppRole()
@@ -423,7 +433,7 @@ function RecFull() {
     { I: Plus, l: "Note", on: () => modal({ kind: "call" }) }, { I: Users, l: "Contacts", on: () => { if (play) pl.toggle(); modal({ kind: "contacts" }) } },
     { I: PhoneCall, l: "Appels", on: () => { if (play) pl.toggle(); modal({ kind: "calls" }) } }, { I: Settings, l: "Réglages", label: "Réglages de la réceptionniste", on: () => modal({ kind: "recReglages" }) }]}>
     {!desk && <>
-      <section><IH2 first t="À rappeler" />{todoS.length ? todoS.map((x, i) => <IRow key={x.id} first={i === 0} ini={initials(x.name)} name={x.name} red sub={x.tag || x.topic} time={x.day ? cap(x.day.toLowerCase()) : x.time} href={tel(x.name) ? `tel:${tel(x.name)}` : undefined} onClick={() => tel(x.name) ? done(x) : open(x)} onInfo={() => open(x)} />) : <div className="flex h-[64px] items-center gap-2 px-1 text-[15px] text-[#6E6E73]"><Check size={16} />Personne à rappeler. Tout est à jour.</div>}</section>
+      <section><IH2 first t="À rappeler" />{todoS.length ? todoS.map((x, i) => { const href = callTelHref(x) || undefined; return <IRow key={x.id} first={i === 0} ini={initials(x.name)} name={x.name} red sub={x.tag || x.topic} time={x.day ? cap(x.day.toLowerCase()) : x.time} href={href} onClick={href ? undefined : () => open(x)} onInfo={() => open(x)} /> }) : <div className="flex h-[64px] items-center gap-2 px-1 text-[15px] text-[#6E6E73]"><Check size={16} />Personne à rappeler. Tout est à jour.</div>}</section>
       <section><IH2 t="Appels récents" />{s.calls.length ? s.calls.filter(x => match(q, x.name, x.topic, x.note)).slice(0, 30).map((x, i) => <IRow key={x.id} first={i === 0} ini={initials(x.name)} name={x.name} sub={x.tag || x.topic} time={x.day ? cap(x.day.toLowerCase()) : x.time} href={tel(x.name) ? `tel:${tel(x.name)}` : undefined} onClick={() => { if (!tel(x.name)) open(x) }} onInfo={() => open(x)} />) : <div className="flex h-[64px] items-center px-1 text-[15px] text-[#6E6E73]">Aucun appel pour l'instant.</div>}</section>
     </>}
     {(desk || !acc?.integrations.twilio_number) && <div className={desk ? "col-span-2" : "mt-6"}>
