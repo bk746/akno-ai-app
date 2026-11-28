@@ -271,8 +271,8 @@ export function DraggableSheet({
     <div
       ref={sheetRef}
       data-ios-sheet
-      className="ak-sheet akno-light ios-drag-sheet fixed inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
-      style={{ top: snap?.top, bottom: 0, touchAction: "pan-y" }}
+      className="ak-sheet akno-light ios-drag-sheet fixed inset-x-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
+      style={{ top: snap?.top, bottom: "calc(var(--nav-h) + var(--nav-gap))", touchAction: "pan-y" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPtr}

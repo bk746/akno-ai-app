@@ -53,21 +53,30 @@ export async function auditLayout(page) {
       return true
     }
     const bar = document.querySelector("[data-bar-pill]")
-    const barTop = bar ? bar.getBoundingClientRect().top : vh
+    const barR = bar?.getBoundingClientRect()
+    const barTop = barR ? barR.top : vh - SAB - 56 - 8
     const limit = Math.min(barTop - 4, vh - SAB)
     const issues = []
     for (const el of document.querySelectorAll("button, a[href], [role=button], input, textarea, h1, h2, [data-list-item]")) {
       if (!vis(el) || el.closest("[data-bar-pill]")) continue
       const r = el.getBoundingClientRect()
       if (r.right > vw + 3 && r.left < vw - 20) issues.push({ kind: "overflow-x", text: (el.innerText || el.getAttribute("aria-label") || "").slice(0, 40), right: Math.round(r.right) })
-      if (r.bottom > limit + 2 && r.top < barTop && el.closest("[data-ios-sheet], [data-page-scroll], [data-ios-scroll], [data-push-layer]") && !el.closest(".maplibregl-map, .leaflet-container, [data-map]")) {
+      const scrollRoot = el.closest("[data-ios-scroll], .ios-drag-sheet-scroll, [data-page-scroll], .ios-scroll, .overflow-y-auto")
+      let under = r.bottom > limit + 2 && r.top < barTop
+      if (under && scrollRoot) {
+        const sc = scrollRoot
+        const canScroll = sc.scrollHeight > sc.clientHeight + 6
+        if (canScroll && sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4 && r.top > sc.getBoundingClientRect().top + 24) under = false
+      }
+      if (under && el.closest("[data-ios-sheet], [data-page-scroll], [data-ios-scroll], [data-push-layer], [data-sheet-scroll]") && !el.closest(".maplibregl-map, .leaflet-container, [data-map]")) {
         issues.push({ kind: "under-tab", text: (el.innerText || el.getAttribute("aria-label") || "").slice(0, 40), bottom: Math.round(r.bottom), limit: Math.round(limit) })
       }
     }
   const dialogs = [...document.querySelectorAll("[role=dialog][aria-modal=true], [data-push-layer]")].filter(vis)
     for (const d of dialogs) {
-      const close = d.querySelector("button[aria-label*=Retour], button[aria-label*=Fermer], button[aria-label*=Terminé]")
-      if (!close) issues.push({ kind: "no-exit", label: d.getAttribute("aria-label") || "dialog" })
+      const close = d.querySelector("button[aria-label*=Retour], button[aria-label*=Fermer], button[aria-label*=Terminé], button[aria-label*=Annuler]")
+        || [...d.querySelectorAll("button")].find(b => /^(Annuler|Fermer|Terminé|Retour)$/i.test((b.textContent || "").trim()))
+      if (!close) issues.push({ kind: "no-exit", label: d.getAttribute("aria-label") || d.getAttribute("aria-labelledby") || "dialog" })
     }
     const push = document.querySelector("[data-push-layer]")
     if (push && vis(push)) {
@@ -117,17 +126,75 @@ export async function waitApp(page) {
   await page.waitForTimeout(400)
 }
 
+const activeGrab = page => page.locator('[data-page]:not([aria-hidden="true"]) [data-sheet-grab], [data-slot]:not([aria-hidden="true"]) [data-sheet-grab]').first()
+
+const cdpOf = async page => {
+  if (!page.__akCdp) {
+    page.__akCdp = await page.context().newCDPSession(page)
+    try { await page.__akCdp.send("Input.enable") } catch { /* */ }
+  }
+  return page.__akCdp
+}
+
+/** Glissement tactile via CDP Input.dispatchTouchEvent (une session par page). */
+export async function dispatchTouch(page, type, x, y) {
+  const cdp = await cdpOf(page)
+  const id = 1
+  const touchPoints = type === "touchEnd" || type === "touchCancel"
+    ? []
+    : [{ x: Math.round(x), y: Math.round(y), id, radiusX: 2, radiusY: 2, force: 1, rotationAngle: 0 }]
+  await cdp.send("Input.dispatchTouchEvent", { type, touchPoints, modifiers: 0 })
+}
+
+export async function touchDragLine(page, x, y0, y1, steps = 18) {
+  await dispatchTouch(page, "touchStart", x, y0)
+  for (let i = 1; i <= steps; i++) {
+    const y = y0 + ((y1 - y0) * i) / steps
+    await dispatchTouch(page, "touchMove", x, y)
+    await page.waitForTimeout(12)
+  }
+  await dispatchTouch(page, "touchEnd", x, y1)
+}
+
+export async function sheetTopPx(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('[data-page]:not([aria-hidden="true"])') || document.body
+    const sheet = root.querySelector("[data-ios-sheet]")
+    return sheet ? Math.round(sheet.getBoundingClientRect().top) : null
+  })
+}
+
 export async function dragSheetUp(page) {
-  const grab = page.locator('[data-page]:not([aria-hidden="true"]) [data-sheet-grab], [data-slot]:not([aria-hidden="true"]) [data-sheet-grab]').first()
+  const grab = activeGrab(page)
   if (!(await grab.count())) return
   const box = await grab.boundingBox()
   if (!box) return
   const x = box.x + box.width / 2
-  await page.mouse.move(x, box.y + 6)
-  await page.mouse.down()
-  for (let i = 0; i < 14; i++) await page.mouse.move(x, box.y - 30 - i * 26)
-  await page.mouse.up()
-  await page.waitForTimeout(600)
+  const y0 = box.y + box.height / 2
+  const top0 = await sheetTopPx(page)
+  const y1 = Math.max(48, y0 - Math.min(420, (top0 ?? 400) + 20))
+  await touchDragLine(page, x, y0, y1, 22)
+  await page.waitForTimeout(650)
+}
+
+export async function dragSheetDown(page) {
+  const sheet = page.locator('[data-page]:not([aria-hidden="true"]) [data-ios-sheet], [data-slot]:not([aria-hidden="true"]) [data-ios-sheet]').first()
+  if (!(await sheet.count())) return
+  await page.evaluate(() => { document.querySelector(".ios-drag-sheet-scroll")?.scrollTo(0, 0) })
+  const top0 = await sheetTopPx(page)
+  const box = await sheet.boundingBox()
+  if (!box) return
+  const x = box.x + box.width * 0.5
+  const y0 = box.y + 72
+  const vh = page.viewportSize()?.height ?? 844
+  const y1 = Math.min(vh - 24, y0 + Math.max(340, vh * 0.42))
+  for (let n = 0; n < 3; n++) {
+    await touchDragLine(page, x, y0 + n * 8, y1, n === 0 ? 16 : 22)
+    await page.waitForTimeout(400)
+    const top = await sheetTopPx(page)
+    if (top != null && top0 != null && top > top0 + 48) break
+  }
+  await page.waitForTimeout(500)
 }
 
 /** Dernier contenu au-dessus de la barre d'onglets / home indicator. */

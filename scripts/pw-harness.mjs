@@ -40,16 +40,16 @@ export function harness({ cwd = process.cwd(), port = 5199 } = {}) {
      profile = champs ajoutés au profil artisan. Les écritures (POST/PATCH) sont journalisées dans `writes` et appliquées en mémoire. */
   async function newPage(browser, { calls = demoCalls(), devis = demoDevis(), tables = {}, width = 390, height = 844, api, profile = {}, integrations = {}, statusDelay = 0, video = "", scale } = {}) {
     const writes = [], db = { calls, devis, ...tables }, prof = { ...PROFILE, ...profile }
-    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale || (video ? 2 : 3), isMobile: true, hasTouch: true, locale: "fr-FR", timezoneId: "Europe/Paris",
+    const authKey = `sb-${REF}-auth-token`
+    const authSession = JSON.stringify({ access_token: jwt(), refresh_token: "rt", token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user: USER })
+    const ctx = await browser.newContext({
+      viewport: { width, height }, deviceScaleFactor: scale || (video ? 2 : 3), isMobile: true, hasTouch: true, locale: "fr-FR", timezoneId: "Europe/Paris",
       userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-      ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}) })
+      storageState: { origins: [{ origin: BASE, localStorage: [{ name: authKey, value: authSession }, { name: "pw-test-init", value: "1" }, { name: `akno-lock-asked:${UID}`, value: "1" }] }] },
+      ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
+    })
+    await ctx.addInitScript(() => { try { document.documentElement.lang = "fr" } catch { /* ignore */ } })
     const page = await ctx.newPage()
-    await ctx.addInitScript(([key, session, uid]) => {
-      try {
-        if (!localStorage.getItem("pw-test-init")) { localStorage.setItem(key, session); localStorage.setItem("pw-test-init", "1") }
-        localStorage.setItem(`akno-lock-asked:${uid}`, "1")
-      } catch { /* ignore */ }
-    }, [`sb-${REF}-auth-token`, JSON.stringify({ access_token: jwt(), refresh_token: "rt", token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user: USER }), UID])
     await ctx.route(u => u.hostname.endsWith("supabase.co"), async route => {
       const req = route.request(), p = new URL(req.url()).pathname
       const json = (b, s = 200) => route.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(b) })

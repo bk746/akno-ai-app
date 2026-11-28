@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { chromium, webkit } from "playwright"
 import { harness, demoCalls, UID } from "./pw-harness.mjs"
+import { dragSheetUp, dragSheetDown, sheetTopPx } from "./qa-audit.mjs"
 
 const SHOTS = process.env.SHOTS_DIR || "/opt/cursor/artifacts/ios-rec-ch"
 mkdirSync(SHOTS, { recursive: true })
@@ -32,21 +33,9 @@ async function sheetMetrics(page, sab = 34) {
     const barTop = bar ? bar.getBoundingClientRect().top : innerHeight
     const limit = Math.min(barTop - 4, innerHeight - sab - 4)
     const gapToBar = lr ? Math.round(limit - lr.bottom) : null
-    return { sheetH: Math.round(sr.height), scrollH: Math.round(sc.height), rows: rows.length, gapToBar, top: Math.round(sr.top) }
+    const heroH = root.querySelector("[data-ios-drag-sheet] > .relative.z-0")?.getBoundingClientRect().height ?? 0
+    return { sheetH: Math.round(sr.height), scrollH: Math.round(sc.height), rows: rows.length, gapToBar, top: Math.round(sr.top), heroH: Math.round(heroH) }
   }, sab)
-}
-
-async function dragSheetUp(page) {
-  const grab = page.locator('[data-page]:not([aria-hidden="true"]) [data-sheet-grab], [data-slot]:not([aria-hidden="true"]) [data-sheet-grab]').first()
-  if (!(await grab.count())) return
-  const box = await grab.boundingBox()
-  if (!box) return
-  const x = box.x + box.width / 2
-  await page.mouse.move(x, box.y + 6)
-  await page.mouse.down()
-  for (let i = 0; i < 14; i++) await page.mouse.move(x, box.y - 30 - i * 26)
-  await page.mouse.up()
-  await page.waitForTimeout(600)
 }
 
 async function main() {
@@ -65,14 +54,23 @@ async function main() {
     await page.waitForSelector("[data-ios-sheet]", { timeout: 30000 })
     await page.waitForTimeout(500)
     const low = await sheetMetrics(page)
+    const topLow = await sheetTopPx(page)
     await page.screenshot({ path: join(SHOTS, "rec-sheet-low.png") })
     check("Réception · feuille montée", low && low.rows >= 5, JSON.stringify(low))
     await dragSheetUp(page)
     const high = await sheetMetrics(page)
-    if (high?.gapToBar != null) check("Réception · dernière ligne au-dessus de la barre (déplié)", high.gapToBar >= 8, `gap=${high.gapToBar}`)
+    const topHigh = await sheetTopPx(page)
     await page.screenshot({ path: join(SHOTS, "rec-sheet-high.png") })
+    check("Réception · feuille vraiment dépliée (top)", topLow != null && topHigh != null && topHigh < topLow - 60, `low=${topLow} high=${topHigh}`)
+    check("Réception · hero masqué sous la feuille", high && high.top < 120, JSON.stringify(high))
+    if (high?.gapToBar != null) check("Réception · dernière ligne au-dessus de la barre (déplié)", high.gapToBar >= 8, `gap=${high.gapToBar}`)
     const fill = high && high.scrollH >= high.sheetH - 80
     check("Réception · zone scroll remplit la feuille dépliée", !!fill, JSON.stringify(high))
+    await dragSheetDown(page)
+    const low2 = await sheetMetrics(page)
+    const topDown = await sheetTopPx(page)
+    await page.screenshot({ path: join(SHOTS, "rec-sheet-low-again.png") })
+    check("Réception · retour en bas (poignée)", topDown != null && topHigh != null && topDown > topHigh + 40, `down=${topDown} was=${topHigh}`)
 
     await page.goto(`${H.BASE}/chantiers`)
     await page.waitForSelector("[data-ch]", { timeout: 30000 })
@@ -100,7 +98,7 @@ async function main() {
     await page.evaluate(() => { document.querySelector("[data-push-layer] [data-ios-scroll]")?.scrollBy(0, 320) })
     await page.waitForTimeout(400)
     await page.screenshot({ path: join(SHOTS, "ch-fiche-scroll.png") })
-    writeFileSync(join(SHOTS, "ios-fix-metrics.json"), JSON.stringify({ low, high, band }, null, 2))
+    writeFileSync(join(SHOTS, "ios-fix-metrics.json"), JSON.stringify({ low, high, low2, topLow, topHigh, topDown, band }, null, 2))
     await page.close()
   } finally {
     await browser.close()
