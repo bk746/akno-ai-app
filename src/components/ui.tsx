@@ -101,6 +101,13 @@ export const SheetSkeleton = () => <div data-sheet-skeleton className="space-y-3
   <div className="h-[72px] rounded-[16px] bg-white/[.06]" />
   <div className="h-[52px] rounded-[16px] bg-white/[.05]" />
 </div>
+export const SheetSkeletonLight = () => <div data-sheet-skeleton className="space-y-7 px-1 pt-2 text-[color-scheme:light]" aria-busy aria-label="Chargement">
+  <div className="h-[88px] rounded-[20px] bg-[rgba(10,132,255,.08)]" />
+  <div><div className="mb-1.5 h-3 w-14 rounded bg-[#E5E5EA]" /><div className="h-[120px] rounded-[18px] bg-white shadow-[0_0_0_.5px_rgba(0,0,0,.06)]" /></div>
+  <div><div className="mb-1.5 h-3 w-16 rounded bg-[#E5E5EA]" /><div className="h-[140px] rounded-[18px] bg-white shadow-[0_0_0_.5px_rgba(0,0,0,.06)]" /></div>
+  <div><div className="mb-1.5 h-3 w-24 rounded bg-[#E5E5EA]" /><div className="h-[100px] rounded-[18px] bg-white shadow-[0_0_0_.5px_rgba(0,0,0,.06)]" /></div>
+  <div><div className="mb-1.5 h-3 w-12 rounded bg-[#E5E5EA]" /><div className="h-[112px] rounded-[18px] bg-white shadow-[0_0_0_.5px_rgba(0,0,0,.06)]" /></div>
+</div>
 function ListItem({ id, reduce, children }: { id: string | number; reduce: boolean; children: any }) {
   const present = useIsPresent()
   return <motion.div data-list-item data-exiting={present ? undefined : ""} layout={!reduce || undefined} initial={false}
@@ -134,12 +141,12 @@ export const dt = inp + " akno-dt text-[16px]"
 export const F = ({ l, children }: any) => <label className="block"><span className="mb-2 block px-1 text-[13px] text-white/50">{l}</span>{children}</label>
 
 /* update67 · feuille générique : IosSheet (en-tête fixe, contenu défilant, pied fixe) */
-export function Sheet({ title, sub, onClose, children, c, footer, z = 50, focusClient }: any) {
-  const { desk } = useC(), sc = useRef<HTMLDivElement>(null)
+export function Sheet({ title, sub, onClose, children, c, footer, z = 50, focusClient, tone = "dark" }: any) {
+  const { desk } = useC(), sc = useRef<HTMLDivElement>(null), light = tone === "light" && !desk
   const onEntered = () => { if (!desk && focusClient) sc.current?.querySelector<HTMLInputElement>('input[list="akno-clients"]')?.focus({ preventScroll: true }) }
-  const header = <div data-sheet-header className={`flex items-center gap-3 ${desk ? "px-6 pt-6" : "px-5 pt-3"} mb-6`}>{c && <Circ><Blob c={c} s={20} /></Circ>}<div className="min-w-0"><div className={`truncate ${tx.title}`}>{title}</div>{sub && <div className={`truncate ${tx.cap}`}>{sub}</div>}</div><button type="button" aria-label="Fermer" onClick={onClose} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[.07] text-white/70 hover:text-white"><X size={IS} strokeWidth={SW} /></button></div>
+  const header = <div data-sheet-header className={`flex items-center gap-3 ${desk ? "px-6 pt-6" : "px-5 pt-3"} mb-6`}>{c && <Circ className={light ? "!bg-[#E5E5EA] !text-[#000]" : ""}><Blob c={light ? "#0A84FF" : c} s={20} /></Circ>}<div className="min-w-0"><div className={`truncate ${light ? "text-[22px] font-semibold tracking-[-0.02em] text-[#000]" : tx.title}`}>{title}</div>{sub && <div className={`truncate ${light ? "text-[14px] text-[#8E8E93]" : tx.cap}`}>{sub}</div>}</div><button type="button" aria-label="Fermer" onClick={onClose} className={`ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${light ? "bg-[#E5E5EA] text-[#3C3C43]" : "bg-white/[.07] text-white/70 hover:text-white"}`}><X size={IS} strokeWidth={SW} /></button></div>
   return <IosSheet label={title} onClose={onClose} desk={desk} z={z} onEntered={onEntered} scrollRef={sc} header={header} footer={footer}
     bodyClassName={desk ? (footer ? "px-6" : "p-6") : "px-5"}
-    className={`bg-[#121214] ${desk ? "" : "border-t border-white/[.08]"}`} deskClass="max-w-[480px]">{children}</IosSheet>
+    className={light ? "akno-light ak-modal !bg-[#F2F2F7] text-[#000] [color-scheme:light]" : `bg-[#121214] ${desk ? "" : "border-t border-white/[.08]"}`} deskClass="max-w-[480px]">{children}</IosSheet>
 }
 export const Sub = ({ children, dot }: any) => dot ? <Chip c={dot}>{children}</Chip> : <div className={tx.cap}>{children}</div>

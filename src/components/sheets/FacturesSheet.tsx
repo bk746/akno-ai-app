@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BellRing, Download, FileCode2, FileText, MoreHorizontal, Plus, Receipt, Send, ShieldCheck, Trash2 } from "lucide-react"
-import { AMBER, Btn, Card, Chip, F, GREEN, GREY, Ic, List, RED, Row, Sheet, SheetSkeleton, Tg, inp, tx, useC } from "../ui"
+import { AMBER, Btn, Card, Chip, F, GREEN, GREY, Ic, List, RED, Row, Sheet, SheetSkeleton, SheetSkeletonLight, Tg, inp, tx, useC } from "../ui"
 import { SwipeRow, askConfirm } from "../form/SwipeRow"
 import { factureSwipeAction } from "../../lib/docDelete"
 import { factureState, refreshFactures } from "../../lib/facturesLite"
@@ -9,7 +9,7 @@ import { api } from "../../lib/accountApi"
 import { CO, e2, missingLegal } from "../../lib/devisDoc"
 import { NATURE, TYPE_LABEL, downloadFacture, downloadFactureXml, factureFile, factureTotals, type FLine, type Facture } from "../../lib/facturePdf"
 import { fmtPct } from "../../../api/_lib/factureCalc"
-import { ClientRow, ContactSheet, DisclosureRow, IGroup, IRow, IToggleRow, Reveal, ival, type Contact } from "../form/grouped"
+import { ClientRow, ContactSheet, DisclosureRow, IGroup, IRow, IToggleRow, Reveal, ival, ivalLight, type Contact } from "../form/grouped"
 import { Menu, MenuItem, ServiceLineCard } from "../devis/fields"
 import { LinesCard, NextCard } from "../devis/Chaine"
 import { looksPhone, payLink, sendFactureSms } from "../../lib/chaine"
@@ -27,6 +27,10 @@ const late = (f: Facture) => (f.statut === "emise" || f.statut === "envoyee") &&
 const due = (f: Facture) => Math.max(0, factureTotals(f).net)
 const b64 = async (f: Facture) => (await factureFile(f)).base64
 const label = (f: Facture) => f.type === "situation" && f.situation_numero ? `Situation n° ${f.situation_numero}` : TYPE_LABEL[f.type] || "Facture"
+const FA_BLUE = "#0A84FF"
+const FA_GREEN = "#34C759"
+const faIn = (light: boolean) => light ? ivalLight : ival
+const faSecBtn = "flex-1 !bg-[#E5E5EA] !text-[#000] hover:!bg-[#D1D1D6]"
 
 export async function createFactureFromDevis(devisId: string, type: "facture" | "acompte" | "situation" | "solde" = "facture", pourcentage?: number) {
   return api("/api/devis", { action: "facture_from_devis", devis_id: devisId, type, ...(type === "situation" ? { avancement: pourcentage } : { pourcentage }) })
@@ -124,7 +128,7 @@ export default function FacturesSheet({ close, openId, startNew, clients = [] }:
     const cached = want ? factureState().rows?.find(x => x.id === want || (x.numero && x.numero === want)) : undefined
     const title = cached ? (cached.numero || "Brouillon") : "Facture"
     const sub = err || cached?.client_nom || ""
-    return <Sheet title={title} sub={sub} c="#FFFFFF" onClose={close}>{err ? <div className={tx.cap}>{err}</div> : <SheetSkeleton />}</Sheet>
+    return <Sheet title={title} sub={sub} c={FA_BLUE} tone="light" onClose={close}>{err ? <div className="text-[14px] text-[#E0221B]">{err}</div> : <SheetSkeletonLight />}</Sheet>
   }
   const unpaid = (rows || []).filter(x => (x.statut === "emise" || x.statut === "envoyee") && x.type !== "avoir")
   const list = (rows || []).filter(x => tab === "all" ? true : tab === "paid" ? x.statut === "payee" : late(x) || rels.some(r => r.facture_id === x.id) || x.statut === "brouillon")
@@ -138,14 +142,15 @@ export default function FacturesSheet({ close, openId, startNew, clients = [] }:
     {err && <p className="mt-3 px-1 text-[13px] text-[#FF9B96]">{err}</p>}</>}
   </Sheet>
 }
-const FRow = ({ l, v, strong }: { l: string; v: string; strong?: boolean }) => <div className={`ig-row flex min-h-11 items-center justify-between gap-3 py-2 pl-4 pr-4 ${strong ? "text-[16px] font-semibold" : "text-[15px]"}`}><span className={strong ? "text-white" : "text-white/55"}>{l}</span><span className={`tabular-nums ${strong ? "text-white" : "text-white/85"}`}>{v}</span></div>
+const FRow = ({ l, v, strong, light }: { l: string; v: string; strong?: boolean; light?: boolean }) => <div className={`ig-row flex min-h-11 items-center justify-between gap-3 py-2 pl-4 pr-4 ${strong ? "text-[16px] font-semibold" : "text-[15px]"}`}><span className={strong ? (light ? "text-[#000]" : "text-white") : light ? "text-[#8E8E93]" : "text-white/55"}>{l}</span><span className={`tabular-nums ${strong ? (light ? "text-[#000]" : "text-white") : light ? "text-[#000]" : "text-white/85"}`}>{v}</span></div>
 
-function FactureLineHead({ onRemove }: { onRemove: () => void }) {
+function FactureLineHead({ onRemove, light }: { onRemove: () => void; light?: boolean }) {
   const [menu, setMenu] = useState(false)
   const rm = () => { setMenu(false); onRemove() }
+  const ic = light ? "text-[#8E8E93] hover:bg-[#F2F2F7] hover:text-[#000]" : "text-white/35 hover:bg-white/[.07] hover:text-white/70"
   return <div className="flex shrink-0 items-center">
-    <button type="button" aria-label="Supprimer la ligne" onClick={rm} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/35 transition-colors hover:bg-white/[.07] hover:text-white/70"><Trash2 size={15} strokeWidth={1.75} /></button>
-    <Menu open={menu} setOpen={setMenu} trigger={<button type="button" aria-label="Actions de la ligne" aria-haspopup="menu" onClick={() => setMenu(o => !o)} className={`flex h-9 w-9 items-center justify-center rounded-full text-white/40 transition-colors hover:bg-white/[.07] hover:text-white ${menu ? "bg-white/[.07] text-white" : ""}`}><MoreHorizontal size={17} /></button>}>
+    <button type="button" aria-label="Supprimer la ligne" onClick={rm} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${ic}`}><Trash2 size={15} strokeWidth={1.75} /></button>
+    <Menu open={menu} setOpen={setMenu} trigger={<button type="button" aria-label="Actions de la ligne" aria-haspopup="menu" onClick={() => setMenu(o => !o)} className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${ic} ${menu ? (light ? "bg-[#F2F2F7] text-[#000]" : "bg-white/[.07] text-white") : ""}`}><MoreHorizontal size={17} /></button>}>
       <MenuItem I={Trash2} danger onClick={rm}>Supprimer la ligne</MenuItem>
     </Menu>
   </div>
@@ -233,92 +238,115 @@ function FactureDetail({ f, rels, close, reload, openOther, clients }: { f: Fact
   const [stl, stc] = late(f) ? ["En retard", RED] : ST[f.statut] || ST.brouillon
   const ro = !draft
   const v = (k: keyof Facture) => ({ value: String(d[k] ?? ""), disabled: ro, onChange: (e: { target: { value: string } }) => set({ [k]: e.target.value } as Partial<Facture>) })
+  const lite = !desk
   const sum = <div className="mb-2.5 flex items-baseline justify-between gap-3 px-1" aria-label={`Total ${e2(t.ttc)} TTC`}>
-    <span className="truncate text-[12px] tabular-nums text-white/45">HT {e2(t.ht)}{!CO.tvaNA && ` · TVA ${e2(t.tva)}`}{(t.acompte > 0 || t.retenue > 0) && ` · net ${e2(t.net)}`}</span>
-    <span className="shrink-0 text-[19px] font-semibold tabular-nums tracking-[-0.02em]">{e2(t.ttc)}<span className="ml-1 text-[12px] font-medium text-white/45">TTC</span></span>
+    <span className={`truncate text-[12px] tabular-nums ${lite ? "text-[#8E8E93]" : "text-white/45"}`}>HT {e2(t.ht)}{!CO.tvaNA && ` · TVA ${e2(t.tva)}`}{(t.acompte > 0 || t.retenue > 0) && ` · net ${e2(t.net)}`}</span>
+    <span className={`shrink-0 text-[19px] font-semibold tabular-nums tracking-[-0.02em] ${lite ? "text-[#000]" : ""}`}>{e2(t.ttc)}<span className={`ml-1 text-[12px] font-medium ${lite ? "text-[#8E8E93]" : "text-white/45"}`}>TTC</span></span>
   </div>
-  return <Sheet title={`${label(f)} ${f.numero || ""}`.trim()} sub={<Chip c={stc}>{stl}</Chip>} c="#FFFFFF" onClose={close}
-    footer={<div className="kb-hide">{sum}{draft
-      ? <div className="flex gap-2"><Btn className="flex-1" disabled={!!busy} onClick={() => run("save", async () => { if (await saveDraft()) { toast("Brouillon enregistré"); await reload() } })}>Enregistrer</Btn><Btn primary className="flex-1" disabled={!!busy} onClick={emit}>{busy === "emit" ? "Validation…" : "Valider la facture"}</Btn></div>
-      : <div className="flex gap-2"><Btn className="shrink-0 !px-4" disabled={!!busy} onClick={download} aria-label="Voir le PDF"><Download size={17} />{busy === "pdf" ? "…" : "PDF"}</Btn>
+  return <Sheet title={`${label(f)} ${f.numero || ""}`.trim()} sub={<Chip c={stc}>{stl}</Chip>} c={FA_BLUE} tone={lite ? "light" : "dark"} onClose={close}
+    footer={<div className="kb-hide bg-inherit [color-scheme:light]">{sum}{draft
+      ? <div className="flex gap-2"><Btn className={lite ? faSecBtn : "flex-1"} disabled={!!busy} onClick={() => run("save", async () => { if (await saveDraft()) { toast("Brouillon enregistré"); await reload() } })}>Enregistrer</Btn><Btn primary c={FA_BLUE} className="flex-1" disabled={!!busy} onClick={emit}>{busy === "emit" ? "Validation…" : "Valider la facture"}</Btn></div>
+      : <div className="flex gap-2"><Btn className={lite ? `${faSecBtn} shrink-0 !px-4` : "shrink-0 !px-4"} disabled={!!busy} onClick={download} aria-label="Voir le PDF"><Download size={17} />{busy === "pdf" ? "…" : "PDF"}</Btn>
         {f.statut === "annulee" || f.type === "avoir" ? null
-          : f.statut === "payee" ? <Btn className="min-w-0 flex-1" disabled={!!busy} onClick={send}><Send size={17} />Renvoyer</Btn>
-          : !f.envoyee_le ? <Btn primary className="min-w-0 flex-1" disabled={!!busy} onClick={send} data-next-action><Send size={17} />{busy === "send" ? "Envoi…" : "Envoyer au client"}</Btn>
-          : <Btn primary c={GREEN} className="min-w-0 flex-1" disabled={!!busy} onClick={() => paid(true)} data-next-action>{busy === "paid" ? "…" : "Marquer comme payée"}</Btn>}</div>}</div>}>
+          : f.statut === "payee" ? <Btn primary c={FA_BLUE} className="min-w-0 flex-1" disabled={!!busy} onClick={send}><Send size={17} />Renvoyer</Btn>
+          : !f.envoyee_le ? <Btn primary c={FA_BLUE} className="min-w-0 flex-1" disabled={!!busy} onClick={send} data-next-action><Send size={17} />{busy === "send" ? "Envoi…" : "Envoyer au client"}</Btn>
+          : <Btn primary c={FA_GREEN} className="min-w-0 flex-1" disabled={!!busy} onClick={() => paid(true)} data-next-action>{busy === "paid" ? "…" : "Marquer comme payée"}</Btn>}</div>}</div>}>
     <div data-facture-detail hidden />
     {(() => { // update71 · une seule « prochaine étape », en clair
       if (f.type === "avoir" || f.statut === "annulee") return null
-      if (draft) return <NextCard c="#2F7BFF" title="Vérifiez puis validez la facture" text="Une fois validée, elle reçoit son numéro définitif et ne se modifie plus (en cas d'erreur, on fait un avoir)." />
-      if (f.statut === "payee") return <NextCard c={GREEN} tone="ok" title={`Payée${f.payee_le ? ` le ${new Date(f.payee_le).toLocaleDateString("fr-FR")}` : ""}`} text="Les relances sont arrêtées. Rien d'autre à faire." />
-      if (!f.envoyee_le) return <NextCard c="#2F7BFF" title="Envoyez la facture au client" text="Il la reçoit par e-mail avec le PDF et un lien pour payer." >
-        <div className="mt-3 flex flex-wrap gap-2"><Btn className="flex-1" disabled={!!busy} onClick={sendSms}><MessageSquare size={16} />{busy === "sms" ? "Envoi…" : "Par SMS"}</Btn>{tok && <Btn className="flex-1" onClick={copyPay}><Copy size={16} />Copier le lien</Btn>}</div></NextCard>
-      return <NextCard c={late(f) ? AMBER : "#2F7BFF"} tone={late(f) ? "warn" : undefined} title={late(f) ? "Paiement en retard" : "En attente de paiement"} text={late(f) ? "Akno relance le client à J+3, J+7 et J+15. Dès que vous recevez le paiement, marquez la facture payée." : "Dès que vous recevez le paiement, marquez la facture payée. Akno relance le client si l'échéance passe."}>
-        <div className="mt-3 flex flex-wrap gap-2">{tok && <Btn className="flex-1" onClick={copyPay}><Copy size={16} />Lien de paiement</Btn>}<Btn className="flex-1" disabled={!!busy} onClick={sendSms}><MessageSquare size={16} />{busy === "sms" ? "Envoi…" : "Renvoyer par SMS"}</Btn></div></NextCard>
+      if (draft) return <NextCard light={lite} c={FA_BLUE} title="Vérifiez puis validez la facture" text="Une fois validée, elle reçoit son numéro définitif et ne se modifie plus (en cas d'erreur, on fait un avoir)." />
+      if (f.statut === "payee") return <NextCard light={lite} c={FA_GREEN} tone="ok" title={`Payée${f.payee_le ? ` le ${new Date(f.payee_le).toLocaleDateString("fr-FR")}` : ""}`} text="Les relances sont arrêtées. Rien d'autre à faire." />
+      if (!f.envoyee_le) return <NextCard light={lite} c={FA_BLUE} title="Envoyez la facture au client" text="Il la reçoit par e-mail avec le PDF et un lien pour payer." >
+        <div className="mt-3 flex flex-wrap gap-2"><Btn className={lite ? `flex-1 ${faSecBtn}` : "flex-1"} disabled={!!busy} onClick={sendSms}><MessageSquare size={16} />{busy === "sms" ? "Envoi…" : "Par SMS"}</Btn>{tok && <Btn className={lite ? `flex-1 ${faSecBtn}` : "flex-1"} onClick={copyPay}><Copy size={16} />Copier le lien</Btn>}</div></NextCard>
+      return <NextCard light={lite} c={late(f) ? AMBER : FA_BLUE} tone={late(f) ? "warn" : undefined} title={late(f) ? "Paiement en retard" : "En attente de paiement"} text={late(f) ? "Akno relance le client à J+3, J+7 et J+15. Dès que vous recevez le paiement, marquez la facture payée." : "Dès que vous recevez le paiement, marquez la facture payée. Akno relance le client si l'échéance passe."}>
+        <div className="mt-3 flex flex-wrap gap-2">{tok && <Btn className={lite ? `flex-1 ${faSecBtn}` : "flex-1"} onClick={copyPay}><Copy size={16} />Lien de paiement</Btn>}<Btn className={lite ? `flex-1 ${faSecBtn}` : "flex-1"} disabled={!!busy} onClick={sendSms}><MessageSquare size={16} />{busy === "sms" ? "Envoi…" : "Renvoyer par SMS"}</Btn></div></NextCard>
     })()}
-    {draft && miss.length > 0 && <div className="mb-5 rounded-[14px] bg-[#FFB340]/[.09] px-4 py-3 text-[13.5px] text-white/80">Mentions manquantes (Paramètres › Entreprise) : {miss.join(", ")}.</div>}
-    {rel && <Card className="mb-4 p-4">
-      <div className="flex items-center gap-2 text-[15px] font-medium"><BellRing size={17} className="text-[#FFB340]" />{NIV[rel.niveau] || "Relance"} à valider</div>
-      <input className={`${inp} mt-3`} value={rel.sujet || ""} onChange={e => setRel({ ...rel, sujet: e.target.value })} aria-label="Objet" />
-      <textarea className={`${inp} mt-2 h-48 py-3 leading-snug`} value={rel.corps || ""} onChange={e => setRel({ ...rel, corps: e.target.value })} aria-label="Message" />
-      <div className="mt-3 flex gap-2"><Btn className="flex-1" disabled={!!busy} onClick={ignoreRel}>Ignorer</Btn><Btn primary className="flex-1" disabled={!!busy} onClick={sendRel}>{busy === "rel" ? "Envoi…" : "Valider et envoyer"}</Btn></div>
-    </Card>}
-    <div className="space-y-7 [&_.ig]:!bg-[#1C1C1F] [&_.ig-card]:!bg-[#1C1C1F]">
-      <IGroup title="Client" id="fa-g-client">
-        <ClientRow value={d.client_nom || ""} phone={d.client_telephone || ""} email={d.client_email || ""} onOpen={() => setPickC(true)} disabled={ro} />
-        <DisclosureRow open={coordOpen} onToggle={() => setCoordOpen(o => !o)} title="Coordonnées" sub={d.client_adresse || (d.client_email || d.client_telephone ? "Adresse à compléter" : "E-mail, téléphone, adresse")} />
+    {draft && miss.length > 0 && <div className={`mb-5 rounded-[14px] px-4 py-3 text-[13.5px] ${lite ? "bg-[#FFF4E5] text-[#8B5E00]" : "bg-[#FFB340]/[.09] text-white/80"}`}>Mentions manquantes (Paramètres › Entreprise) : {miss.join(", ")}.</div>}
+    {rel && (lite
+      ? <div className="mb-4 overflow-hidden rounded-[18px] bg-white p-4 text-[#000] [color-scheme:light]">
+        <div className="flex items-center gap-2 text-[15px] font-medium text-[#000]"><BellRing size={17} className="text-[#FF9F0A]" />{NIV[rel.niveau] || "Relance"} à valider</div>
+        <input className={`${faIn(lite)} mt-3 rounded-[12px] bg-[#F2F2F7] px-3`} value={rel.sujet || ""} onChange={e => setRel({ ...rel, sujet: e.target.value })} aria-label="Objet" />
+        <textarea className={`${faIn(lite)} mt-2 h-48 rounded-[12px] bg-[#F2F2F7] px-3 py-3 leading-snug`} value={rel.corps || ""} onChange={e => setRel({ ...rel, corps: e.target.value })} aria-label="Message" />
+        <div className="mt-3 flex gap-2"><Btn className={faSecBtn} disabled={!!busy} onClick={ignoreRel}>Ignorer</Btn><Btn primary c={FA_BLUE} className="flex-1" disabled={!!busy} onClick={sendRel}>{busy === "rel" ? "Envoi…" : "Valider et envoyer"}</Btn></div>
+      </div>
+      : <Card className="mb-4 p-4">
+        <div className="flex items-center gap-2 text-[15px] font-medium"><BellRing size={17} className="text-[#FFB340]" />{NIV[rel.niveau] || "Relance"} à valider</div>
+        <input className={`${inp} mt-3`} value={rel.sujet || ""} onChange={e => setRel({ ...rel, sujet: e.target.value })} aria-label="Objet" />
+        <textarea className={`${inp} mt-2 h-48 py-3 leading-snug`} value={rel.corps || ""} onChange={e => setRel({ ...rel, corps: e.target.value })} aria-label="Message" />
+        <div className="mt-3 flex gap-2"><Btn className="flex-1" disabled={!!busy} onClick={ignoreRel}>Ignorer</Btn><Btn primary className="flex-1" disabled={!!busy} onClick={sendRel}>{busy === "rel" ? "Envoi…" : "Valider et envoyer"}</Btn></div>
+      </Card>)}
+    <div data-fa-fiche className={`space-y-7 ${lite ? "text-[color-scheme:light]" : ""}`}>
+      <IGroup title="Client" id="fa-g-client" light={lite}>
+        <ClientRow value={d.client_nom || ""} phone={d.client_telephone || ""} email={d.client_email || ""} onOpen={() => setPickC(true)} disabled={ro} light={lite} />
+        <DisclosureRow light={lite} open={coordOpen} onToggle={() => setCoordOpen(o => !o)} title="Coordonnées" sub={d.client_adresse || (d.client_email || d.client_telephone ? "Adresse à compléter" : "E-mail, téléphone, adresse")} />
         <Reveal open={coordOpen}><div>
-          <IRow label="E-mail" htmlFor="fa-email"><input id="fa-email" className={ival} type="email" inputMode="email" autoComplete="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Pour l'envoi de la facture" value={d.client_email || ""} onChange={e => set({ client_email: e.target.value })} /></IRow>
-          <IRow label="Téléphone" htmlFor="fa-tel"><input id="fa-tel" className={ival} type="tel" inputMode="tel" autoComplete="tel" placeholder="06 12 34 56 78" {...v("client_telephone")} /></IRow>
-          <IRow label="Adresse" htmlFor="fa-addr"><input id="fa-addr" className={ival} autoComplete="street-address" autoCapitalize="words" placeholder="N°, rue, code postal, ville" {...v("client_adresse")} /></IRow>
+          <IRow light={lite} label="E-mail" htmlFor="fa-email"><input id="fa-email" className={faIn(lite)} type="email" inputMode="email" autoComplete="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Pour l'envoi de la facture" value={d.client_email || ""} onChange={e => set({ client_email: e.target.value })} /></IRow>
+          <IRow light={lite} label="Téléphone" htmlFor="fa-tel"><input id="fa-tel" className={faIn(lite)} type="tel" inputMode="tel" autoComplete="tel" placeholder="06 12 34 56 78" {...v("client_telephone")} /></IRow>
+          <IRow light={lite} label="Adresse" htmlFor="fa-addr"><input id="fa-addr" className={faIn(lite)} autoComplete="street-address" autoCapitalize="words" placeholder="N°, rue, code postal, ville" {...v("client_adresse")} /></IRow>
         </div></Reveal>
-        <IToggleRow label="Client professionnel" sub="SIREN, pénalités de retard, indemnité de 40 €" on={!!d.client_pro} disabled={ro} onChange={() => !ro && set({ client_pro: !d.client_pro })} />
+        <IToggleRow light={lite} label="Client professionnel" sub="SIREN, pénalités de retard, indemnité de 40 €" on={!!d.client_pro} disabled={ro} onChange={() => !ro && set({ client_pro: !d.client_pro })} />
         <Reveal open={!!d.client_pro}><div>
-          <IRow label="SIREN" htmlFor="fa-siren"><input id="fa-siren" className={ival} inputMode="numeric" autoComplete="off" placeholder="9 chiffres" {...v("client_siren")} /></IRow>
-          <IRow label="N° TVA" htmlFor="fa-tva"><input id="fa-tva" className={ival} autoComplete="off" autoCapitalize="characters" placeholder="FR…" {...v("client_tva")} /></IRow>
-          {!CO.tvaNA && <IToggleRow label="Autoliquidation" sub="Sous-traitance BTP : autoliquidation de la TVA" on={!!d.autoliquidation} disabled={ro} onChange={() => !ro && set({ autoliquidation: !d.autoliquidation })} />}
+          <IRow light={lite} label="SIREN" htmlFor="fa-siren"><input id="fa-siren" className={faIn(lite)} inputMode="numeric" autoComplete="off" placeholder="9 chiffres" {...v("client_siren")} /></IRow>
+          <IRow light={lite} label="N° TVA" htmlFor="fa-tva"><input id="fa-tva" className={faIn(lite)} autoComplete="off" autoCapitalize="characters" placeholder="FR…" {...v("client_tva")} /></IRow>
+          {!CO.tvaNA && <IToggleRow light={lite} label="Autoliquidation" sub="Sous-traitance BTP : autoliquidation de la TVA" on={!!d.autoliquidation} disabled={ro} onChange={() => !ro && set({ autoliquidation: !d.autoliquidation })} />}
         </div></Reveal>
       </IGroup>
-      <IGroup title="Chantier" id="fa-g-chantier" foot={f.type === "situation" && f.avancement_pct != null ? `Avancement cumulé : ${fmtPct(Number(f.avancement_pct))}${f.devis_numero ? ` · devis n° ${f.devis_numero}` : ""}` : undefined}>
-        <IRow label="Objet" htmlFor="fa-objet"><input id="fa-objet" className={ival} placeholder="Ex. Remplacement chauffe-eau" autoCapitalize="sentences" {...v("objet")} /></IRow>
-        <IToggleRow label="Identique à l'adresse client" sub={!siteDiff ? (d.client_adresse || "Adresse du client à compléter") : undefined} on={!siteDiff} disabled={ro} onChange={on => { if (ro) return; setSiteDiff(!on); if (on) set({ adresse_chantier: "" }) }} />
-        <Reveal open={siteDiff}><IRow label="Adresse" htmlFor="fa-site"><input id="fa-site" className={ival} autoComplete="street-address" autoCapitalize="words" placeholder="Adresse du chantier" {...v("adresse_chantier")} /></IRow></Reveal>
-        <IRow label="Travaux le" htmlFor="fa-date"><input id="fa-date" className={ival + " text-left"} type="date" {...v("date_execution")} /></IRow>
-        <IRow label="Nature" htmlFor="fa-nature"><select id="fa-nature" className={ival + " appearance-none"} value={d.nature || "services"} disabled={ro} onChange={e => set({ nature: e.target.value })}>{Object.entries(NATURE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></IRow>
+      <IGroup title="Chantier" id="fa-g-chantier" light={lite} foot={f.type === "situation" && f.avancement_pct != null ? `Avancement cumulé : ${fmtPct(Number(f.avancement_pct))}${f.devis_numero ? ` · devis n° ${f.devis_numero}` : ""}` : undefined}>
+        <IRow light={lite} label="Objet" htmlFor="fa-objet"><input id="fa-objet" className={faIn(lite)} placeholder="Ex. Remplacement chauffe-eau" autoCapitalize="sentences" {...v("objet")} /></IRow>
+        <IToggleRow light={lite} label="Identique à l'adresse client" sub={!siteDiff ? (d.client_adresse || "Adresse du client à compléter") : undefined} on={!siteDiff} disabled={ro} onChange={on => { if (ro) return; setSiteDiff(!on); if (on) set({ adresse_chantier: "" }) }} />
+        <Reveal open={siteDiff}><IRow light={lite} label="Adresse" htmlFor="fa-site"><input id="fa-site" className={faIn(lite)} autoComplete="street-address" autoCapitalize="words" placeholder="Adresse du chantier" {...v("adresse_chantier")} /></IRow></Reveal>
+        <IRow light={lite} label="Travaux le" htmlFor="fa-date"><input id="fa-date" className={faIn(lite) + " text-left"} type="date" {...v("date_execution")} /></IRow>
+        <IRow light={lite} label="Nature" htmlFor="fa-nature"><select id="fa-nature" className={faIn(lite) + " appearance-none"} value={d.nature || "services"} disabled={ro} onChange={e => set({ nature: e.target.value })}>{Object.entries(NATURE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></IRow>
       </IGroup>
-      {ro ? <section><div className="mb-1.5 px-4 text-[12.5px] font-medium uppercase tracking-[.06em] text-white/42">Prestations</div><LinesCard lines={d.lignes.map(x => ({ ...x, tv: CO.tvaNA || d.autoliquidation ? 0 : x.tv }))} tvaNA={CO.tvaNA || !!d.autoliquidation} noTotals /></section> : <section>
-        <div className="mb-1.5 px-4 text-[12.5px] font-medium uppercase tracking-[.06em] text-white/42">Prestations{d.lignes.length > 0 && <span className="ml-1.5 normal-case tracking-normal text-white/30">· {d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""}</span>}</div>
+      {ro ? <section><div className={`mb-1.5 px-4 text-[12.5px] font-medium uppercase tracking-[.06em] ${lite ? "text-[#8E8E93]" : "text-white/42"}`}>Prestations</div><LinesCard light={lite} lines={d.lignes.map(x => ({ ...x, tv: CO.tvaNA || d.autoliquidation ? 0 : x.tv }))} tvaNA={CO.tvaNA || !!d.autoliquidation} noTotals /></section> : <section>
+        <div className={`mb-1.5 px-4 text-[12.5px] font-medium uppercase tracking-[.06em] ${lite ? "text-[#8E8E93]" : "text-white/42"}`}>Prestations{d.lignes.length > 0 && <span className={`ml-1.5 normal-case tracking-normal ${lite ? "text-[#C7C7CC]" : "text-white/30"}`}>· {d.lignes.length} ligne{d.lignes.length > 1 ? "s" : ""}</span>}</div>
         <div className="space-y-2.5">
-          {d.lignes.map((x, i) => <ServiceLineCard key={i} x={x} ro={ro} defaultTv={Number(x.tv) > 0 ? Number(x.tv) : 20} tvaNA={CO.tvaNA || !!d.autoliquidation} idPrefix={`fa-${i}`} index={i + 1} onPatch={p => setLine(i, p)}
-            menu={!ro ? <FactureLineHead onRemove={() => removeLine(i)} /> : undefined} />)}
-          {!ro && <button type="button" className="ig-card flex h-12 w-full items-center justify-center gap-2 rounded-[18px] bg-[#141416] text-[15.5px] font-medium text-[#7EA6FF] transition-colors active:bg-white/[.06]" onClick={() => set({ lignes: [...d.lignes, { l: "", q: 1, u: "", pu: 0, tv: CO.tvaNA || d.autoliquidation ? 0 : 20 }] })}><Plus size={17} strokeWidth={2.2} />Ajouter une ligne</button>}
+          {d.lignes.map((x, i) => <ServiceLineCard key={i} light={lite} x={x} ro={ro} defaultTv={Number(x.tv) > 0 ? Number(x.tv) : 20} tvaNA={CO.tvaNA || !!d.autoliquidation} idPrefix={`fa-${i}`} index={i + 1} onPatch={p => setLine(i, p)}
+            menu={!ro ? <FactureLineHead light={lite} onRemove={() => removeLine(i)} /> : undefined} />)}
+          {!ro && <button type="button" className={`flex h-12 w-full items-center justify-center gap-2 rounded-[18px] text-[15.5px] font-medium transition-colors ${lite ? "bg-white text-[#0A84FF] shadow-[0_0_0_.5px_rgba(0,0,0,.06)] active:bg-[#F2F2F7]" : "ig-card bg-[#141416] text-[#7EA6FF] active:bg-white/[.06]"}`} onClick={() => set({ lignes: [...d.lignes, { l: "", q: 1, u: "", pu: 0, tv: CO.tvaNA || d.autoliquidation ? 0 : 20 }] })}><Plus size={17} strokeWidth={2.2} />Ajouter une ligne</button>}
         </div>
       </section>}
-      {(!CO.tvaNA || (f.type !== "avoir" && f.type !== "acompte")) && <IGroup title="Conditions" id="fa-g-cond">
-        {!CO.tvaNA && <IToggleRow label="TVA sur les débits" sub="Option pour le paiement de la TVA d'après les débits" on={!!d.tva_sur_debits} disabled={ro} onChange={() => !ro && set({ tva_sur_debits: !d.tva_sur_debits })} />}
-        {f.type !== "avoir" && f.type !== "acompte" && <IToggleRow label="Retenue de garantie" sub={Number(d.retenue_garantie_pct) > 0 ? fmtPct(Number(d.retenue_garantie_pct)) + " du TTC" : "5 % maximum"} on={Number(d.retenue_garantie_pct) > 0} disabled={ro} onChange={() => !ro && set({ retenue_garantie_pct: Number(d.retenue_garantie_pct) > 0 ? 0 : 5 })} />}
+      {(!CO.tvaNA || (f.type !== "avoir" && f.type !== "acompte")) && <IGroup title="Conditions" id="fa-g-cond" light={lite}>
+        {!CO.tvaNA && <IToggleRow light={lite} label="TVA sur les débits" sub="Option pour le paiement de la TVA d'après les débits" on={!!d.tva_sur_debits} disabled={ro} onChange={() => !ro && set({ tva_sur_debits: !d.tva_sur_debits })} />}
+        {f.type !== "avoir" && f.type !== "acompte" && <IToggleRow light={lite} label="Retenue de garantie" sub={Number(d.retenue_garantie_pct) > 0 ? fmtPct(Number(d.retenue_garantie_pct)) + " du TTC" : "5 % maximum"} on={Number(d.retenue_garantie_pct) > 0} disabled={ro} onChange={() => !ro && set({ retenue_garantie_pct: Number(d.retenue_garantie_pct) > 0 ? 0 : 5 })} />}
       </IGroup>}
-      <IGroup title="Total" id="fa-g-total" foot={f.date_echeance ? `Échéance : ${new Date(f.date_echeance + "T12:00:00").toLocaleDateString("fr-FR")}` : undefined}>
-        <FRow l="Total HT" v={e2(t.ht)} />
-        {t.rates.map(r => <FRow key={r.r} l={`TVA ${String(r.r).replace(".", ",")} %`} v={e2(r.tva)} />)}
-        {CO.tvaNA && <FRow l="TVA non applicable, art. 293 B du CGI" v="" />}
-        <FRow l="Total TTC" v={e2(t.ttc)} strong />
-        {t.acompte > 0 && <FRow l="Acomptes déduits" v={`- ${e2(t.acompte)}`} />}
-        {t.retenue > 0 && <FRow l="Retenue de garantie" v={`- ${e2(t.retenue)}`} />}
-        {(t.acompte > 0 || t.retenue > 0) && <FRow l="Net à payer" v={e2(t.net)} strong />}
+      <IGroup title="Total" id="fa-g-total" light={lite} foot={f.date_echeance ? `Échéance : ${new Date(f.date_echeance + "T12:00:00").toLocaleDateString("fr-FR")}` : undefined}>
+        <FRow light={lite} l="Total HT" v={e2(t.ht)} />
+        {t.rates.map(r => <FRow light={lite} key={r.r} l={`TVA ${String(r.r).replace(".", ",")} %`} v={e2(r.tva)} />)}
+        {CO.tvaNA && <FRow light={lite} l="TVA non applicable, art. 293 B du CGI" v="" />}
+        <FRow light={lite} l="Total TTC" v={e2(t.ttc)} strong />
+        {t.acompte > 0 && <FRow light={lite} l="Acomptes déduits" v={`- ${e2(t.acompte)}`} />}
+        {t.retenue > 0 && <FRow light={lite} l="Retenue de garantie" v={`- ${e2(t.retenue)}`} />}
+        {(t.acompte > 0 || t.retenue > 0) && <FRow light={lite} l="Net à payer" v={e2(t.net)} strong />}
       </IGroup>
-      {!draft && f.type !== "avoir" && <Card className="space-y-1 p-4 text-[13.5px]"><div className="font-medium">Virement bancaire</div>{CO.iban ? <><div className="text-white/70">IBAN {CO.iban}{CO.bic ? ` · BIC ${CO.bic}` : ""}</div><div className="text-white/70">Référence : <b>{f.reference_paiement || f.numero}</b></div></> : <div className="text-[#FFB340]">Ajoutez votre IBAN dans Paramètres › Entreprise pour qu'il figure sur la facture.</div>}</Card>}
-      {!draft && <Card className="space-y-2 p-4 text-[13px]">
-        <div className="flex items-center gap-2 font-medium"><ShieldCheck size={16} className="text-[#30D158]" />Facture électronique verrouillée</div>
-        <div className="text-white/55">Numéro définitif, contenu figé{f.document_hash ? ` · empreinte SHA-256 ${f.document_hash.slice(0, 16)}…` : ""}. Le PDF est au format Factur-X (PDF/A-3 avec XML EN 16931). Correction uniquement par avoir.</div>
-        <button className="flex items-center gap-1.5 text-white/70" onClick={() => void downloadFactureXml(d)}><FileCode2 size={15} />Télécharger le XML seul</button>
-      </Card>}
-      {!draft && f.type !== "avoir" && f.statut !== "annulee" && <Card className="space-y-3 p-4">
-        {f.statut === "payee"
-          ? <div className="flex items-center justify-between"><span className="text-[14px]">Payée{f.payee_le ? ` le ${new Date(f.payee_le).toLocaleDateString("fr-FR")}` : ""}</span><button className="text-[13px] text-white/50" onClick={() => paid(false)}>Annuler</button></div>
-          : <><div className="text-[15px] font-medium">Paiement reçu ?</div><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><select className={inp} value={mode} onChange={e => setMode(e.target.value)} aria-label="Mode de paiement">{["Virement", "Chèque", "Espèces", "Carte", "Autre"].map(m => <option key={m}>{m}</option>)}</select><Btn c={GREEN} primary disabled={!!busy} onClick={() => paid(true)}>Marquer comme payée</Btn></div></>}
-        {f.statut !== "payee" && <button className="w-full text-[13.5px] text-white/55" onClick={avoir}>Corriger ou annuler par un avoir</button>}
-      </Card>}
-      {draft && <button className="w-full py-2 text-[13.5px] text-[#FF9B96]" onClick={delDraft}>Supprimer le brouillon</button>}
+      {!draft && f.type !== "avoir" && (lite
+        ? <div className="space-y-1 rounded-[18px] bg-white p-4 text-[13.5px] text-[#000]"><div className="font-medium">Virement bancaire</div>{CO.iban ? <><div className="text-[#6E6E73]">IBAN {CO.iban}{CO.bic ? ` · BIC ${CO.bic}` : ""}</div><div className="text-[#6E6E73]">Référence : <b className="text-[#000]">{f.reference_paiement || f.numero}</b></div></> : <div className="text-[#B25E00]">Ajoutez votre IBAN dans Paramètres › Entreprise pour qu'il figure sur la facture.</div>}</div>
+        : <Card className="space-y-1 p-4 text-[13.5px]"><div className="font-medium">Virement bancaire</div>{CO.iban ? <><div className="text-white/70">IBAN {CO.iban}{CO.bic ? ` · BIC ${CO.bic}` : ""}</div><div className="text-white/70">Référence : <b>{f.reference_paiement || f.numero}</b></div></> : <div className="text-[#FFB340]">Ajoutez votre IBAN dans Paramètres › Entreprise pour qu'il figure sur la facture.</div>}</Card>)}
+      {!draft && (lite
+        ? <div className="space-y-2 rounded-[18px] bg-white p-4 text-[13px] text-[#000]">
+          <div className="flex items-center gap-2 font-medium"><ShieldCheck size={16} className="text-[#34C759]" />Facture électronique verrouillée</div>
+          <div className="text-[#8E8E93]">Numéro définitif, contenu figé{f.document_hash ? ` · empreinte SHA-256 ${f.document_hash.slice(0, 16)}…` : ""}. Le PDF est au format Factur-X (PDF/A-3 avec XML EN 16931). Correction uniquement par avoir.</div>
+          <button type="button" className="flex items-center gap-1.5 text-[#0A84FF]" onClick={() => void downloadFactureXml(d)}><FileCode2 size={15} />Télécharger le XML seul</button>
+        </div>
+        : <Card className="space-y-2 p-4 text-[13px]">
+          <div className="flex items-center gap-2 font-medium"><ShieldCheck size={16} className="text-[#30D158]" />Facture électronique verrouillée</div>
+          <div className="text-white/55">Numéro définitif, contenu figé{f.document_hash ? ` · empreinte SHA-256 ${f.document_hash.slice(0, 16)}…` : ""}. Le PDF est au format Factur-X (PDF/A-3 avec XML EN 16931). Correction uniquement par avoir.</div>
+          <button className="flex items-center gap-1.5 text-white/70" onClick={() => void downloadFactureXml(d)}><FileCode2 size={15} />Télécharger le XML seul</button>
+        </Card>)}
+      {!draft && f.type !== "avoir" && f.statut !== "annulee" && (lite
+        ? <div className="space-y-3 rounded-[18px] bg-white p-4 text-[#000]">
+          {f.statut === "payee"
+            ? <div className="flex items-center justify-between"><span className="text-[14px]">Payée{f.payee_le ? ` le ${new Date(f.payee_le).toLocaleDateString("fr-FR")}` : ""}</span><button type="button" className="text-[13px] text-[#8E8E93]" onClick={() => paid(false)}>Annuler</button></div>
+            : <><div className="text-[15px] font-medium">Paiement reçu ?</div><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><select className={`${faIn(lite)} rounded-[12px] bg-[#F2F2F7] px-3 text-left`} value={mode} onChange={e => setMode(e.target.value)} aria-label="Mode de paiement">{["Virement", "Chèque", "Espèces", "Carte", "Autre"].map(m => <option key={m}>{m}</option>)}</select><Btn c={FA_GREEN} primary disabled={!!busy} onClick={() => paid(true)}>Marquer comme payée</Btn></div></>}
+          {f.statut !== "payee" && <button type="button" className="w-full text-[13.5px] text-[#8E8E93]" onClick={avoir}>Corriger ou annuler par un avoir</button>}
+        </div>
+        : <Card className="space-y-3 p-4">
+          {f.statut === "payee"
+            ? <div className="flex items-center justify-between"><span className="text-[14px]">Payée{f.payee_le ? ` le ${new Date(f.payee_le).toLocaleDateString("fr-FR")}` : ""}</span><button className="text-[13px] text-white/50" onClick={() => paid(false)}>Annuler</button></div>
+            : <><div className="text-[15px] font-medium">Paiement reçu ?</div><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><select className={inp} value={mode} onChange={e => setMode(e.target.value)} aria-label="Mode de paiement">{["Virement", "Chèque", "Espèces", "Carte", "Autre"].map(m => <option key={m}>{m}</option>)}</select><Btn c={GREEN} primary disabled={!!busy} onClick={() => paid(true)}>Marquer comme payée</Btn></div></>}
+          {f.statut !== "payee" && <button className="w-full text-[13.5px] text-white/55" onClick={avoir}>Corriger ou annuler par un avoir</button>}
+        </Card>)}
+      {draft && <button type="button" className={`w-full py-2 text-[13.5px] ${lite ? "text-[#E0221B]" : "text-[#FF9B96]"}`} onClick={delDraft}>Supprimer le brouillon</button>}
     </div>
     {err && <p className="mt-3 px-1 text-[13px] text-[#FF9B96]">{err}</p>}
     <div aria-hidden className="h-10" />

@@ -270,6 +270,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 /* update63 · listes groupées iOS : séparateur fin décalé entre les lignes (sauf la première) */
 .ig > .ig-row, .ig > * > .ig-row, .ig .ig-row { position: relative; }
 .ig .ig-row + .ig-row::before, .ig > * + * > .ig-row:first-child::before, .ig > * + .ig-row::before, .ig > :not(:first-child) > div > .ig-row:first-child::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; transform: scaleY(.5); transform-origin: top; background: rgba(255, 255, 255, .16); pointer-events: none; }
+.ig-light .ig-row + .ig-row::before, .ig-light > * + * > .ig-row:first-child::before, .ig-light > * + .ig-row::before, .ig-light > :not(:first-child) > div > .ig-row:first-child::before { background: #E5E5EA; }
 /* barre du bas des éditeurs : s'efface quand le clavier est ouvert (pas de saut de mise en page) */
 .kb-hide { transition: transform .28s cubic-bezier(.32, .72, 0, 1), opacity .2s ease; will-change: auto; }
 /* Feuille ouverte : seules les barres de la page DERRIÈRE la feuille s'effacent (navigation, barre des chantiers). La barre

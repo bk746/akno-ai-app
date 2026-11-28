@@ -97,7 +97,7 @@ const srow = "ig-row flex min-h-12 items-center gap-3 pl-4 pr-4"
 const sval = "h-12 w-full min-w-0 bg-transparent text-right text-[16px] text-white outline-none caret-[#2F6BFF] [color-scheme:dark] placeholder:text-white/28 disabled:text-white/55 disabled:opacity-100"
 
 /** Montant à droite, une seule typo : « 0,00 € ». */
-function RightMoney({ id, value, onChange, disabled, ariaLabel }: { id: string; value: number; onChange: (n: number) => void; disabled?: boolean; ariaLabel: string }) {
+function RightMoney({ id, value, onChange, disabled, ariaLabel, valClass = sval }: { id: string; value: number; onChange: (n: number) => void; disabled?: boolean; ariaLabel: string; valClass?: string }) {
   const fmt = (v: number) => r2(Number(v) || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " ") + " €"
   const [raw, setRaw] = useState(fmt(value)), [focus, setFocus] = useState(false)
   useEffect(() => { if (!focus) setRaw(fmt(value)) }, [value, focus])
@@ -105,66 +105,68 @@ function RightMoney({ id, value, onChange, disabled, ariaLabel }: { id: string; 
     onFocus={e => { setFocus(true); setRaw(fmt(value)); requestAnimationFrame(() => e.target.select()) }}
     onBlur={() => { setFocus(false); setRaw(fmt(value)) }}
     onChange={e => { const txt = e.target.value; setRaw(txt); const n = parseN(txt.replace(/€/g, "")); if (txt.trim() === "" || txt.trim() === "€") onChange(0); else if (Number.isFinite(n)) onChange(Math.max(0, n)) }}
-    className={sval + " tabular-nums"} />
+    className={valClass + " tabular-nums"} />
 }
 
-export function ServiceLineCard({ x, onPatch, defaultTv = 20, tvaNA, ro, idPrefix, index, handle, menu }: {
+export function ServiceLineCard({ x, onPatch, defaultTv = 20, tvaNA, ro, idPrefix, index, handle, menu, light }: {
   x: ServiceVal; onPatch: (p: Partial<ServiceVal>) => void; defaultTv?: number; tvaNA?: boolean; ro?: boolean; idPrefix: string
-  index?: number; handle?: ReactNode; menu?: ReactNode
+  index?: number; handle?: ReactNode; menu?: ReactNode; light?: boolean
 }) {
   const remOn = !!x.rl
   const taxed = !tvaNA && (Number(x.tv) || 0) > 0
   const total = lineAmount(x)
   const pid = (s: string) => `${idPrefix}-${s}`
   const remKind = x.rl?.t === "eur" ? "eur" : "pct"
+  const sl = light ? "w-[148px] shrink-0 text-[15px] leading-[20px] text-[#8E8E93]" : slabel
+  const sv = light ? "h-12 w-full min-w-0 bg-transparent text-right text-[16px] text-[#000] outline-none caret-[#0A84FF] [color-scheme:light] placeholder:text-[#C7C7CC] disabled:text-[#8E8E93] disabled:opacity-100" : sval
   return (
-    <div data-line-form className="ig overflow-hidden rounded-[18px] bg-[#141416]">
+    <div data-line-form className={`ig overflow-hidden rounded-[18px] ${light ? "ig-light bg-white" : "bg-[#141416]"}`}>
       {(handle || menu || index != null) && <div data-line-head className="ig-row flex h-12 items-center gap-1 pl-1.5 pr-1">
         {handle || <span className="w-5 shrink-0" />}
-        <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-white/85">{index != null ? `Ligne ${index}` : "Ligne"}</span>
+        <span className={`min-w-0 flex-1 truncate text-[15px] font-medium ${light ? "text-[#000]" : "text-white/85"}`}>{index != null ? `Ligne ${index}` : "Ligne"}</span>
         {menu}
       </div>}
       <div data-nodrag>
       <div className={srow}>
-        <label htmlFor={pid("l")} className={slabel}>Description</label>
-        <input id={pid("l")} data-f="l" data-line-desc disabled={ro} value={x.l} maxLength={280} placeholder="Désignation" onChange={e => onPatch({ l: e.target.value })} className={sval} />
+        <label htmlFor={pid("l")} className={sl}>Description</label>
+        <input id={pid("l")} data-f="l" data-line-desc disabled={ro} value={x.l} maxLength={280} placeholder="Désignation" onChange={e => onPatch({ l: e.target.value })} className={sv} />
       </div>
       <div className={srow}>
-        <label htmlFor={pid("pu")} className={slabel}>Coût unitaire</label>
-        <RightMoney id={pid("pu")} value={Number(x.pu) || 0} onChange={n => onPatch({ pu: n })} disabled={ro} ariaLabel="Coût unitaire" />
+        <label htmlFor={pid("pu")} className={sl}>Coût unitaire</label>
+        <RightMoney id={pid("pu")} value={Number(x.pu) || 0} onChange={n => onPatch({ pu: n })} disabled={ro} ariaLabel="Coût unitaire" valClass={sv} />
       </div>
       <div className={srow}>
-        <label htmlFor={pid("u")} className={slabel}>Unité</label>
-        <input id={pid("u")} data-line-unit disabled={ro} value={x.u || ""} placeholder="heures, jours" onChange={e => onPatch({ u: e.target.value })} className={sval} />
+        <label htmlFor={pid("u")} className={sl}>Unité</label>
+        <input id={pid("u")} data-line-unit disabled={ro} value={x.u || ""} placeholder="heures, jours" onChange={e => onPatch({ u: e.target.value })} className={sv} />
       </div>
       <div className={srow}>
-        <label htmlFor={pid("q")} className={slabel}>Quantité</label>
+        <label htmlFor={pid("q")} className={sl}>Quantité</label>
         <NumField id={pid("q")} value={x.q} onChange={n => onPatch({ q: n ?? 1 })} ariaLabel="Quantité" disabled={ro} className="min-w-0 flex-1" inputClass="!h-12 !border-0 !bg-transparent !px-0 !text-right !text-[16px] tabular-nums" />
       </div>
       <div className={srow}>
-        <label htmlFor={pid("rem-type")} className={slabel}>Remise</label>
+        <label htmlFor={pid("rem-type")} className={sl}>Remise</label>
         <div className="relative min-w-0 flex-1">
-          <select id={pid("rem-type")} data-line-remise-type disabled={ro} aria-label="Remise" value={remOn ? "total" : "none"} onChange={e => onPatch({ rl: e.target.value === "none" ? undefined : { t: x.rl?.t || "pct", v: x.rl?.v || 0 } })} className={sval + " appearance-none pr-5"}>
+          <select id={pid("rem-type")} data-line-remise-type disabled={ro} aria-label="Remise" value={remOn ? "total" : "none"} onChange={e => onPatch({ rl: e.target.value === "none" ? undefined : { t: x.rl?.t || "pct", v: x.rl?.v || 0 } })} className={sv + " appearance-none pr-5"}>
             <option value="none">Aucune</option>
             <option value="total">Remise sur total</option>
           </select>
-          <ChevronRight data-line-remise-chevron size={17} className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-white/25" />
+          <ChevronRight data-line-remise-chevron size={17} className={`pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 ${light ? "text-[#C7C7CC]" : "text-white/25"}`} />
         </div>
       </div>
       {remOn && <div className={srow}>
-        <label htmlFor={pid("rem")} className={slabel}>Montant de la remise %</label>
+        <label htmlFor={pid("rem")} className={sl}>Montant de la remise %</label>
         <div className="flex min-w-0 flex-1 items-center">
           <NumField id={pid("rem")} value={x.rl?.v || null} placeholder="0" max={remKind === "eur" ? undefined : 100} onChange={n => onPatch({ rl: { t: remKind, v: n || 0 } })} ariaLabel="Montant de la remise" disabled={ro} className="min-w-0 flex-1" inputClass="!h-12 !border-0 !bg-transparent !px-0 !text-right !text-[16px] tabular-nums" />
-          <select aria-label="Type de montant de remise" disabled={ro} value={remKind} onChange={e => onPatch({ rl: { t: e.target.value === "eur" ? "eur" : "pct", v: x.rl?.v || 0 } })} className="h-12 shrink-0 bg-transparent pl-1 text-right text-[16px] text-white outline-none [color-scheme:dark]">
+          <select aria-label="Type de montant de remise" disabled={ro} value={remKind} onChange={e => onPatch({ rl: { t: e.target.value === "eur" ? "eur" : "pct", v: x.rl?.v || 0 } })} className={`h-12 shrink-0 bg-transparent pl-1 text-right text-[16px] outline-none ${light ? "text-[#000] [color-scheme:light]" : "text-white [color-scheme:dark]"}`}>
             <option value="pct">%</option>
             <option value="eur">€</option>
           </select>
         </div>
       </div>}
-      {!tvaNA && <IToggleRow label="Sujet à taxe" color="#30D158" on={taxed} disabled={ro} onChange={v => onPatch({ tv: v ? defaultTv : 0 })} />}
+      {!tvaNA && <IToggleRow label="Sujet à taxe" light={light} on={taxed} disabled={ro} onChange={v => onPatch({ tv: v ? defaultTv : 0 })} />}
       <div className="ig-row flex min-h-12 items-center justify-between pl-4 pr-4">
-        <span className="text-[16px] font-semibold">Total</span>
-        <span data-line-total className="text-[16px] font-semibold tabular-nums">{fmtE(total)}</span>
+        <span className={`text-[16px] font-semibold ${light ? "text-[#000]" : ""}`}>Total</span>
+        <span data-line-total className={`text-[16px] font-semibold tabular-nums ${light ? "text-[#000]" : ""}`}>{fmtE(total)}</span>
       </div>
       </div>
     </div>

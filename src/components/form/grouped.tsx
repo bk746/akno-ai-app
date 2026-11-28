@@ -10,36 +10,38 @@ import IosSheet from "../nav/IosSheet"
 import { Check, ChevronDown, ChevronRight, MapPin, Search, UserPlus, X } from "lucide-react"
 
 export const ACC = "#2F6BFF", ACC_T = "#7EA6FF"
+export const IOS_GREEN = "#34C759"
 const SPRING = { type: "spring" as const, stiffness: 520, damping: 40, mass: .8 }
 
 /** Valeur d'un champ en ligne : transparente, 16 px, curseur bleu. */
 export const ival = "h-12 w-full min-w-0 bg-transparent pr-4 text-[16px] text-white outline-none caret-[#2F6BFF] [color-scheme:dark] placeholder:text-white/28 disabled:text-white/55 disabled:opacity-100"
+export const ivalLight = "h-12 w-full min-w-0 bg-transparent pr-4 text-[16px] text-[#000] outline-none caret-[#0A84FF] [color-scheme:light] placeholder:text-[#C7C7CC] disabled:text-[#8E8E93] disabled:opacity-100"
 
 /** Section : petit titre + liste en encart (fond discret, coins arrondis, pas de bordure). */
-export function IGroup({ title, aside, foot, children, className = "", id }: { title?: ReactNode; aside?: ReactNode; foot?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+export function IGroup({ title, aside, foot, children, className = "", id, light }: { title?: ReactNode; aside?: ReactNode; foot?: ReactNode; children: ReactNode; className?: string; id?: string; light?: boolean }) {
   return <section className={className} aria-labelledby={id && title ? id : undefined}>
     {(title || aside) && <div className="mb-1.5 flex min-h-[22px] items-end justify-between gap-3 px-4">
-      {title && <h2 id={id} className="text-[12.5px] font-medium uppercase tracking-[.06em] text-white/42">{title}</h2>}{aside}
+      {title && <h2 id={id} className={`text-[12.5px] font-medium uppercase tracking-[.06em] ${light ? "text-[#8E8E93]" : "text-white/42"}`}>{title}</h2>}{aside}
     </div>}
-    <div className="ig overflow-hidden rounded-[18px] bg-[#141416]">{children}</div>
-    {foot && <div className="mt-1.5 px-4 text-[12.5px] leading-[18px] text-white/38">{foot}</div>}
+    <div className={`ig overflow-hidden rounded-[18px] ${light ? "ig-light bg-white" : "bg-[#141416]"}`}>{children}</div>
+    {foot && <div className={`mt-1.5 px-4 text-[12.5px] leading-[18px] ${light ? "text-[#8E8E93]" : "text-white/38"}`}>{foot}</div>}
   </section>
 }
 
 /** Ligne avec libellé en ligne (le libellé reste visible, la valeur occupe le reste). */
-export function IRow({ label, children, top, htmlFor, className = "" }: { label: ReactNode; children: ReactNode; top?: boolean; htmlFor?: string; className?: string }) {
+export function IRow({ label, children, top, htmlFor, className = "", light }: { label: ReactNode; children: ReactNode; top?: boolean; htmlFor?: string; className?: string; light?: boolean }) {
   return <div className={`ig-row flex min-h-12 gap-3 pl-4 ${top ? "items-start" : "items-center"} ${className}`}>
-    <label htmlFor={htmlFor} className={`w-[92px] shrink-0 text-[15px] text-white/50 ${top ? "pt-[13px]" : ""}`}>{label}</label>
+    <label htmlFor={htmlFor} className={`w-[92px] shrink-0 text-[15px] ${light ? "text-[#8E8E93]" : "text-white/50"} ${top ? "pt-[13px]" : ""}`}>{label}</label>
     <div className="flex min-w-0 flex-1 items-center">{children}</div>
   </div>
 }
 
 /** Ligne bouton (ouvre une feuille, une option…). */
-export function IButtonRow({ lead, title, sub, onClick, right, chevron = true, ariaLabel, accent }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; onClick: () => void; right?: ReactNode; chevron?: boolean; ariaLabel?: string; accent?: boolean }) {
-  return <button type="button" onClick={onClick} aria-label={ariaLabel} className="ig-row flex min-h-[56px] w-full items-center gap-3 pl-4 pr-3 text-left transition-colors active:bg-white/[.04]">
+export function IButtonRow({ lead, title, sub, onClick, right, chevron = true, ariaLabel, accent, light }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; onClick: () => void; right?: ReactNode; chevron?: boolean; ariaLabel?: string; accent?: boolean; light?: boolean }) {
+  return <button type="button" onClick={onClick} aria-label={ariaLabel} className={`ig-row flex min-h-[56px] w-full items-center gap-3 pl-4 pr-3 text-left transition-colors ${light ? "active:bg-[#F2F2F7]" : "active:bg-white/[.04]"}`}>
     {lead}
-    <span className="min-w-0 flex-1 py-2.5"><span className={`block truncate text-[16px] ${accent ? "text-[#7EA6FF]" : "font-medium text-white"}`}>{title}</span>{sub && <span className="mt-0.5 block truncate text-[13px] text-white/45">{sub}</span>}</span>
-    {right}{chevron && <ChevronRight size={17} className="shrink-0 text-white/25" />}
+    <span className="min-w-0 flex-1 py-2.5"><span className={`block truncate text-[16px] ${accent ? (light ? "text-[#0A84FF]" : "text-[#7EA6FF]") : light ? "font-medium text-[#000]" : "font-medium text-white"}`}>{title}</span>{sub && <span className={`mt-0.5 block truncate text-[13px] ${light ? "text-[#8E8E93]" : "text-white/45"}`}>{sub}</span>}</span>
+    {right}{chevron && <ChevronRight size={17} className={`shrink-0 ${light ? "text-[#C7C7CC]" : "text-white/25"}`} />}
   </button>
 }
 
@@ -51,10 +53,11 @@ export function ISwitch({ on, onChange, label, disabled, color = ACC }: { on: bo
     <motion.span aria-hidden className="absolute left-[2px] top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,.25),0_1px_1px_rgba(0,0,0,.16)]" initial={false} animate={{ x: on ? 20 : 0 }} transition={rm ? { duration: 0 } : SPRING} />
   </button>
 }
-export function IToggleRow({ label, sub, on, onChange, disabled, color }: { label: ReactNode; sub?: ReactNode; on: boolean; onChange: (v: boolean) => void; disabled?: boolean; color?: string }) {
+export function IToggleRow({ label, sub, on, onChange, disabled, color, light }: { label: ReactNode; sub?: ReactNode; on: boolean; onChange: (v: boolean) => void; disabled?: boolean; color?: string; light?: boolean }) {
+  const sw = color || (light ? IOS_GREEN : ACC)
   return <div className="ig-row flex min-h-12 items-center gap-3 py-2 pl-4 pr-3">
-    <span className="min-w-0 flex-1"><span className="block text-[15.5px] text-white/90">{label}</span>{sub && <span className="mt-0.5 block text-[12.5px] leading-[17px] text-white/40">{sub}</span>}</span>
-    <ISwitch on={on} onChange={onChange} label={typeof label === "string" ? label : "Option"} disabled={disabled} color={color} />
+    <span className="min-w-0 flex-1"><span className={`block text-[15.5px] ${light ? "text-[#000]" : "text-white/90"}`}>{label}</span>{sub && <span className={`mt-0.5 block text-[12.5px] leading-[17px] ${light ? "text-[#8E8E93]" : "text-white/40"}`}>{sub}</span>}</span>
+    <ISwitch on={on} onChange={onChange} label={typeof label === "string" ? label : "Option"} disabled={disabled} color={sw} />
   </div>
 }
 
@@ -74,10 +77,10 @@ export function SuggestPop({ show, id, label, children }: { show: boolean; id?: 
   </motion.div>}</AnimatePresence>
 }
 
-export function DisclosureRow({ open, onToggle, title, sub }: { open: boolean; onToggle: () => void; title: ReactNode; sub?: ReactNode }) {
-  return <button type="button" aria-expanded={open} onClick={onToggle} className="ig-row flex min-h-12 w-full items-center gap-3 pl-4 pr-3 text-left active:bg-white/[.04]">
-    <span className="min-w-0 flex-1 py-2"><span className="block text-[15px] text-white/50">{title}</span>{sub && !open && <span className="mt-0.5 block truncate text-[13.5px] text-white/75">{sub}</span>}</span>
-    <ChevronDown size={17} className={`shrink-0 text-white/30 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+export function DisclosureRow({ open, onToggle, title, sub, light }: { open: boolean; onToggle: () => void; title: ReactNode; sub?: ReactNode; light?: boolean }) {
+  return <button type="button" aria-expanded={open} onClick={onToggle} className={`ig-row flex min-h-12 w-full items-center gap-3 pl-4 pr-3 text-left ${light ? "active:bg-[#F2F2F7]" : "active:bg-white/[.04]"}`}>
+    <span className="min-w-0 flex-1 py-2"><span className={`block text-[15px] ${light ? "text-[#8E8E93]" : "text-white/50"}`}>{title}</span>{sub && !open && <span className={`mt-0.5 block truncate text-[13.5px] ${light ? "text-[#000]" : "text-white/75"}`}>{sub}</span>}</span>
+    <ChevronDown size={17} className={`shrink-0 transition-transform duration-200 ${light ? "text-[#C7C7CC]" : "text-white/30"} ${open ? "rotate-180" : ""}`} />
   </button>
 }
 
@@ -86,12 +89,12 @@ export const initials = (n: string) => n.replace(/^(M\.|Mme|Mlle)\s*/i, "").spli
 export const Avatar = ({ name, size = 36 }: { name: string; size?: number }) => <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white" style={{ width: size, height: size, fontSize: size * .36, background: `linear-gradient(180deg, ${ACC}, #1F4FD1)` }}>{initials(name)}</span>
 
 /** Ligne « Client » : affiche le client choisi (nom, téléphone / e-mail), ouvre la feuille de recherche. */
-export function ClientRow({ value, phone, email, onOpen, disabled }: { value: string; phone?: string; email?: string; onOpen: () => void; disabled?: boolean }) {
+export function ClientRow({ value, phone, email, onOpen, disabled, light }: { value: string; phone?: string; email?: string; onOpen: () => void; disabled?: boolean; light?: boolean }) {
   const v = value.trim()
-  if (disabled) return <div className="ig-row flex min-h-[60px] items-center gap-3 pl-4 pr-3">{v && <Avatar name={v} />}<span className="min-w-0 flex-1 py-2.5"><span className="block truncate text-[16px] font-medium">{v || "Client"}</span><span className="block truncate text-[13px] text-white/45">{[phone, email].filter(Boolean).join(" · ")}</span></span></div>
+  if (disabled) return <div className="ig-row flex min-h-[60px] items-center gap-3 pl-4 pr-3">{v && <Avatar name={v} />}<span className="min-w-0 flex-1 py-2.5"><span className={`block truncate text-[16px] font-medium ${light ? "text-[#000]" : ""}`}>{v || "Client"}</span><span className={`block truncate text-[13px] ${light ? "text-[#8E8E93]" : "text-white/45"}`}>{[phone, email].filter(Boolean).join(" · ")}</span></span></div>
   return <IButtonRow ariaLabel={v ? `Choisir le client (actuel : ${v})` : "Choisir le client"} onClick={onOpen}
-    lead={v ? <Avatar name={v} /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2F6BFF]/15 text-[#7EA6FF]"><UserPlus size={17} strokeWidth={1.8} /></span>}
-    title={v || "Choisir ou ajouter un client"} accent={!v} sub={v ? ([phone, email].filter(Boolean).join(" · ") || "Coordonnées à compléter") : "Dans vos contacts ou nouveau"} />
+    lead={v ? <Avatar name={v} /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A84FF]/12 text-[#0A84FF]"><UserPlus size={17} strokeWidth={1.8} /></span>}
+    title={v || "Choisir ou ajouter un client"} accent={!v} sub={v ? ([phone, email].filter(Boolean).join(" · ") || "Coordonnées à compléter") : "Dans vos contacts ou nouveau"} light={light} />
 }
 
 /** Feuille de recherche de contact.
