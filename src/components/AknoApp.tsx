@@ -261,7 +261,7 @@ function Shell({ k, lead, label, fig, sub, actions, children, mid, bodyKey, alt,
   const ttl = title || (k === "dev" ? "Facturation" : k === "rel" ? "Relances" : k ? A[k].tab : "")
   const backBtn = k === "rel" ? <button type="button" aria-label="Retour" onClick={() => go(lastDocMode())} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center text-white"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.14]"><ChevronLeft size={22} strokeWidth={2} /></span></button> : undefined
   const sheetGap = sheetTop ?? (midBelowHero ? 52 : mid ? 52 : undefined)
-  return <IosPage title={ttl || (isSet ? "Réglages" : "")} caps={caps} mid={midBelowHero ? undefined : mid} hero={hero} lead={backBtn} sheetTop={sheetGap} heroPt={heroPt ?? (midBelowHero ? 24 : undefined)}>
+  return <IosPage title={ttl || (isSet ? "Réglages" : "")} caps={caps} mid={midBelowHero ? undefined : mid} hero={hero} lead={backBtn} sheetTop={sheetGap} heroPt={heroPt ?? (midBelowHero ? 24 : undefined)} heroMinH={midBelowHero ? 248 : undefined}>
     {bodyKey === undefined ? children : swap((_a, c) => <div className="flex flex-col">{c}</div>, "")}
   </IosPage>
 }
@@ -574,9 +574,8 @@ function AgCal() {
   return <section className="relative z-0 min-w-0" data-cal-section style={{ transform: "none" }}><div className="mb-3 flex h-6 items-center justify-between px-1"><h2 className={tx.title}>Calendrier</h2></div><div className={`relative z-0 rounded-[24px] bg-[#141416] p-4 ${v === "a" ? "overflow-visible" : ""}`}>{head}{strip}{view}</div></section>
 }
 /* passe 2 · Agenda mobile fidèle aux maquettes 03-Agenda (Jour / Semaine / Mois / Équipe + filtre salarié) */
-const agViewSwap = { initial: { opacity: 0, x: 14 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 14 }, transition: TAB }
 function AgM() {
-  const { s, modal, q, go } = useC(), g = useAgendaM(), { v, cur } = g, chS = useChantiers(), reduce = useReducedMotion()
+  const { s, modal, q, go } = useC(), g = useAgendaM(), { v, cur } = g, chS = useChantiers()
   const from = addDays(v === "m" ? `${cur.slice(0, 7)}-01` : agMonOf(cur), -7), to = addDays(v === "m" ? `${cur.slice(0, 7)}-28` : agMonOf(cur), 42)
   const all = attachTravel(expandForGrid(expandRecurring(s.events.filter(e => match(q, e.name, e.topic)), from, to)))
   const evs = all.filter(g.filt)
@@ -608,9 +607,7 @@ function AgM() {
     <Shell k="ag" midBelowHero heroPt={24} label={hero.label} fig={hero.fig} sub={hero.sub}
       mcaps={[{ I: Plus, label: "Nouveau rendez-vous", on: () => modal({ kind: "rdv", data: { date: cur } }) }, { I: RotateCcw, label: "Aujourd'hui", on: () => { g.setCur(TODAY_M); if (v === "m") g.setV("j") } }, { I: MoreHorizontal, label: "Réglages", on: () => go("set") }]}
       mid={<Segmented label="Vue de l'agenda" layoutId="ag-seg" value={v} onPick={g.setV} items={[["j", "Jour"], ["s", "Semaine"], ["m", "Mois"], ["e", "Équipe"]]} />} actions={[]}>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={v} data-ag-view={v} {...(reduce ? { initial: false, animate: { opacity: 1 }, exit: { opacity: 0 } } : agViewSwap)}>{body}</motion.div>
-      </AnimatePresence>
+      <div data-ag-view={v}>{body}</div>
     </Shell>
     <AnimatePresence>{g.pick && <TeamFilterSheet key="tf" emps={g.emps} sel={g.sel} onClose={() => g.setPick(false)} onDone={x => { g.setSel(x); g.setPick(false) }} />}</AnimatePresence>
   </>

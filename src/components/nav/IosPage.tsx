@@ -47,7 +47,7 @@ let lastTabP = "rec"
 export const noteTab = (p: string) => { if (p === "rec" || p === "ag" || p === "ch" || p === "dev" || p === "fac") lastTabP = p }
 export const lastTab = () => lastTabP
 
-export function IosPage({ title, caps, mid, hero, chips, children, lead, sheetTop, spacer, flush, heroPt }: { heroPt?: number; title: ReactNode; caps?: CapsBtn[]; mid?: ReactNode; hero?: ReactNode; chips?: ReactNode; children: ReactNode; lead?: ReactNode; sheetTop?: number
+export function IosPage({ title, caps, mid, hero, chips, children, lead, sheetTop, spacer, flush, heroPt, heroMinH }: { heroPt?: number; heroMinH?: number; title: ReactNode; caps?: CapsBtn[]; mid?: ReactNode; hero?: ReactNode; chips?: ReactNode; children: ReactNode; lead?: ReactNode; sheetTop?: number
   spacer?: number; flush?: boolean }) {
   const headRef = useRef<HTMLDivElement>(null)
   const heroRef = useRef<HTMLDivElement>(null)
@@ -62,7 +62,7 @@ export function IosPage({ title, caps, mid, hero, chips, children, lead, sheetTo
     <div className="relative z-0 shrink-0 bg-black">
       {mid && <div className="relative z-10 px-5 pt-2">{mid}</div>}
       {hero
-        ? <div ref={heroRef} className="flex flex-col items-center px-5 text-center" style={{ paddingTop: pt, paddingBottom: pb + 40 }}>{hero}</div>
+        ? <div ref={heroRef} className="flex flex-col items-center px-5 text-center" style={{ paddingTop: pt, paddingBottom: pb + 40, minHeight: heroMinH }}>{hero}</div>
         : <div ref={heroRef} style={{ height: (spacer ?? (mid ? 14 : 18)) + 40 }} />}
     </div>
     <DraggableSheet headRef={headRef} heroRef={heroRef} scrollRef={scrollRef} chips={chips} flush={flush} stagger>

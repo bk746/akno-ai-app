@@ -1,6 +1,6 @@
 /* Feuille blanche sur fond noir fixe : glisser, ressort iOS, défilement interne natif une fois en haut. */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react"
-import { animate, motion, useMotionValue, useReducedMotion } from "motion/react"
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
 import { IosScroll } from "./IosScroll"
 
@@ -74,7 +74,8 @@ export function DraggableSheet({
       const heroH = heroRef.current?.offsetHeight ?? 0
       const collapsedTop = nav + heroH - SHEET_OVERLAP
       const expandedTop = nav + 2
-      setSnap({ top: collapsedTop, expandY: expandedTop - collapsedTop })
+      const next = { top: collapsedTop, expandY: expandedTop - collapsedTop }
+      setSnap(prev => (prev && Math.abs(prev.top - next.top) < 6 ? { ...prev, expandY: next.expandY } : next))
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -177,12 +178,14 @@ export function DraggableSheet({
     <div className={`flex flex-col ${flush ? "" : "px-4"}`}>{children}</div>
   </>
 
+  const top = useTransform(y, v => (snap ? snap.top + v : null))
+
   return (
     <motion.div
       ref={sheetRef}
       data-ios-sheet
-      className="ak-sheet akno-light absolute inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
-      style={{ top: snap?.top ?? "42%", bottom: 0, y, touchAction: "pan-y" }}
+      className="ak-sheet akno-light fixed inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
+      style={{ top: snap ? top : "42%", bottom: 0, touchAction: "pan-y" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}

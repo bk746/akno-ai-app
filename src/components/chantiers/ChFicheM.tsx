@@ -55,7 +55,7 @@ export default function ChFicheM({ c, team, onClose, onEdit }: { c: Chantier; te
   const [sc, ss] = ST_C[late ? "upcoming" : st]
   const hasPos = c.lat != null && c.lng != null
   const head = <div className="relative bg-[#000]">
-    <div className="pointer-events-none relative h-[calc(var(--sat)+230px)] overflow-hidden">
+    <div className="pointer-events-none relative h-[230px] overflow-hidden">
       {hasPos ? <ChMap items={[{ id: c.id, lat: c.lat!, lng: c.lng!, color: st === "in_progress" ? "#30D158" : st === "upcoming" ? "#FF9F0A" : "#0A84FF", label: "" }]} selected={c.id} layer="sat" me={null} initial={{ lat: c.lat!, lng: c.lng!, zoom: 17 }} onSelect={() => {}} className="absolute inset-0" />
         : <div className="absolute inset-0 bg-[linear-gradient(180deg,#2C2C2E,#1C1C1E)]" />}
       <div aria-hidden className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
