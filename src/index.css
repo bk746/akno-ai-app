@@ -173,6 +173,20 @@ html,body{overflow:hidden;overscroll-behavior:none}
 }
 [data-slot]{min-height:100%}
 [data-ios-drag-sheet]{min-height:100%}
+
+/* PWA iOS standalone + black-translucent : le layout viewport fait screen - safe-area-inset-top,
+   ancré en haut, donc tout s'arrête inset-top trop haut. On allonge html/body/#root et le shell
+   de var(--sat), uniquement en standalone (Safari in-app inchangé). */
+:root{--ios-stand-shift:0px}
+@media (display-mode: standalone){
+  :root{--ios-stand-shift:var(--sat)}
+  html,body,#root{height:calc(100% + var(--ios-stand-shift));min-height:calc(100% + var(--ios-stand-shift))}
+  [data-ak-shell]{top:0;left:0;right:0;bottom:auto!important;height:calc(100% + var(--ios-stand-shift))!important;min-height:0!important;transform:translateZ(0)}
+}
+html.ak-standalone{--ios-stand-shift:var(--sat)}
+html.ak-standalone,html.ak-standalone body,html.ak-standalone #root{height:calc(100% + var(--ios-stand-shift));min-height:calc(100% + var(--ios-stand-shift))}
+html.ak-standalone [data-ak-shell]{top:0;left:0;right:0;bottom:auto!important;height:calc(100% + var(--ios-stand-shift))!important;min-height:0!important;transform:translateZ(0)}
+
 [data-ios-sheet]{position:fixed;left:0;right:0;bottom:0;overscroll-behavior-y:contain;touch-action:pan-y}
 [data-ios-sheet]::after{content:"";position:absolute;left:0;right:0;top:100%;height:100vh;background:#fff;pointer-events:none}
 .ios-drag-sheet-scroll{overscroll-behavior-y:contain;touch-action:pan-y}

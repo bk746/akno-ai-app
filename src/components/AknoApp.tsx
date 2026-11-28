@@ -1240,8 +1240,8 @@ function ClientSheet({ name, callId, eventId, close }: { name: string; callId?: 
 }
 /* Fiche client / appel (Réception, Clients) — style Contacts iOS, design clair unique */
 function MFiche({ nm, call, calls, playable, devis, evs, rels, fiche, ficheOk, reloadFiche, raw, ph, addr, email, st, close, seed, linked, cl, ev, existingDv, genBusy, genErr, generateDevis }: any) {
-  const { modal, setChat, go, page } = useC(), facts = useClientFactures(nm)
-  const dark = page === "rec" // fiche ouverte depuis Réception : thème sombre (maquette), barre d'onglets visible en verre sombre
+  const { modal, setChat, go } = useC(), facts = useClientFactures(nm)
+  const dark = true // UNE seule fiche client : thème sombre partout (maquette), barre d'onglets visible en verre sombre
   useDarkNav(dark)
   const [tab, setTab] = useState<"det" | "hist">("det"), [edit, setEdit] = useState(0)
   const known = !!fiche || !!cl
@@ -1292,30 +1292,10 @@ function MFiche({ nm, call, calls, playable, devis, evs, rels, fiche, ficheOk, r
       <DBlk className={`${R24} px-5 py-4`}><div className="text-[15px] leading-5 text-[#8E8E93]">Notes</div><p className={`mt-1 whitespace-pre-line text-[18px] leading-[24px] ${notes ? "text-white" : "text-[#8E8E93]"}`}>{notes || "Aucune note. Code d'accès, préférences, matériel…"}</p></DBlk>
       {showAdd && <DBlk className={R24}><button type="button" onClick={addClient} className="flex h-14 w-full items-center px-5 text-left text-[18px] font-semibold text-white active:bg-white/5">Ajouter aux clients</button></DBlk>}
     </>
-  if (dark) return <PushLayer keepNav onClose={close} label={`Fiche de ${title}`} bg="#000">
+  return <PushLayer keepNav onClose={close} label={`Fiche de ${title}`} bg="#000">
     <div className="fiche-dark flex min-h-0 flex-1 flex-col">
-      <FicheShell dark name={title} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>{darkBody}</FicheShell>
+      <FicheShell name={title} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>{darkBody}</FicheShell>
     </div>
-  </PushLayer>
-  return <PushLayer onClose={close} label={`Fiche de ${title}`} bg="#F2F2F7">
-    <FicheShell name={title} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>
-      {genErr && <div className="mb-3 text-[13px] text-[#FF3B30]">{genErr}</div>}
-      {editor ? editor : tab === "hist" ? histV : <>
-        {lastCall && <><LSec first t="Dernier appel" /><LCard className="px-0 py-0">
-          <div className="flex items-baseline justify-between gap-2"><span className="truncate text-[17px] font-medium leading-[22px] text-[#000]">{lastCall.besoin || lastCall.topic || "Appel"}</span><span className="shrink-0 text-[13px] text-[#6E6E73]">{when(lastCall)}</span></div>
-          {(lastCall.note || lastCall.besoin) && <p className="mt-2 text-[15px] leading-[21px] text-[#3C3C43]">{lastCall.note || lastCall.besoin}</p>}
-          {player}
-        </LCard></>}
-        <LSec t="Coordonnées" />
-        <LCard>{raw && <MKV first k="Téléphone" v={ph} href={`tel:${raw}`} />}{email && <MKV first={!raw} k="E-mail" v={email} href={`mailto:${email}`} />}{addr && <MKV first={!raw && !email} k="Adresse" v={String(addr).replace(/,\s*(\d{5})/, "\n$1")} />}{!raw && !email && !addr && <div className="px-[18px] py-4 text-[15px] text-[#6E6E73]">Aucune coordonnée. Touchez Modifier.</div>}
-          {showAdd && <button type="button" onClick={addClient} className="relative flex h-14 w-full items-center border-t border-[rgba(60,60,67,.16)] px-[18px] text-left text-[17px] font-semibold text-[#0A84FF]">Ajouter aux clients</button>}</LCard>
-        {(devis.length > 0 || (facts && facts.length > 0)) && <><LSec t="Devis et factures" /><LCard>
-          {devis.map((d: Devis, i: number) => <DocLine key={d.id} first={i === 0} I={FileText} t={`Devis N° ${d.num}`} s={d.objet} am={eurM(d.amount)} st={dvSt(d)} on={() => modal({ kind: "devisPrev", data: d })} />)}
-          {(facts || []).map((f, i) => <DocLine key={f.id} first={!devis.length && i === 0} I={FileText} t={`Facture ${f.numero || "(brouillon)"}`} s={[f.objet, f.date_echeance && `échéance ${frShort(f.date_echeance)}`].filter(Boolean).join(" · ") || (f.date_emission ? frShort(f.date_emission) : "Non émise")} am={eurM(Number(f.total_ttc))} st={fLate(f) ? <StDot t="orange">En retard</StDot> : f.statut === "payee" ? <StDot t="grey">Payée</StDot> : f.statut === "brouillon" ? <StDot t="draft">Brouillon</StDot> : <StDot t="grey">À payer</StDot>} on={() => modal({ kind: "factures", data: { id: f.id } })} />)}
-        </LCard></>}
-        <LSec t="Notes" /><LCard className="px-[18px] py-4"><p className={`whitespace-pre-line text-[17px] leading-[23px] ${notes ? "text-[#000]" : "text-[#6E6E73]"}`}>{notes || "Aucune note. Code d'accès, préférences, matériel…"}</p></LCard>
-      </>}
-    </FicheShell>
   </PushLayer>
 }
 const CallInline = ({ call, onMic }: { call: Call; onMic: () => void }) => { const p = usePlayer(secs(call.dur), call.recording); if (!call.recording) return null; return <Player p={p} c={A.rec.c} onMic={onMic} /> }
@@ -1854,6 +1834,23 @@ function AknoApp() {
   useEffect(() => { void refreshFactures(); const f = () => { if (!document.hidden) void refreshFactures() }; document.addEventListener("visibilitychange", f); addEventListener("akno-refresh", f); return () => { document.removeEventListener("visibilitychange", f); removeEventListener("akno-refresh", f) } }, [])
   const hadModal = useRef(false)
   useEffect(() => { if (m?.kind === "factures" || m?.kind === "client" || m?.kind === "devisPrev") hadModal.current = true; else if (!m && hadModal.current) { hadModal.current = false; void refreshFactures() } }, [m])
+  // Bande du bas (Safari iOS) : le fond html/body prend la couleur réelle du bas de la page (blanc sur page blanche, noir sur fiche sombre),
+  // sinon la zone sous le home indicator / la barre Safari reste noire (canvas par défaut).
+  useEffect(() => {
+    const tint = () => {
+      // premier fond opaque sous le point (bord gauche, juste au-dessus du bas), hors barre d'onglets
+      let col = "#000"
+      for (const el of document.elementsFromPoint(3, Math.max(0, innerHeight - 40))) {
+        if ((el as HTMLElement).closest?.("[data-mobile-nav]") || el === document.documentElement) continue
+        const c = getComputedStyle(el).backgroundColor, a = c.match(/rgba?\(([^)]+)\)/)?.[1].split(",").map(x => parseFloat(x)) || []
+        if (a.length >= 3 && (a.length === 3 || a[3] > .9)) { col = c; break }
+      }
+      document.documentElement.style.backgroundColor = col; document.body.style.backgroundColor = col
+    }
+    const ts = [60, 450, 1000].map(d => window.setTimeout(tint, d))
+    addEventListener("resize", tint)
+    return () => { ts.forEach(clearTimeout); removeEventListener("resize", tint) }
+  }, [page, m?.kind])
   const [pushNote, setPushNote] = useState<{ title: string; body: string; url: string; k: number } | null>(null)
   // update48 · page d'arrivée : sans l'option Réceptionniste IA, on arrive sur l'Agenda (et non sur /reception).
   const rr = useRights(), landed = useRef(false), role = useAppRole()
@@ -1957,7 +1954,7 @@ function AknoApp() {
   // update67 : préchargement des pages et feuilles chargées à part, au repos (puis au toucher, cf. MobileNav)
   useEffect(() => { idle(() => { for (const L of [ChantiersPage, ClientsPage, EquipePage, FacturesSheet, ReceptionnisteStudio, DevisEditor, EventSheet, TeamView, AgendaTools, ClientChantiers, DevisPaper]) void L.preload().catch(() => {}); void loadChantiers() }) }, []) // update67 : pages et données Chantiers / Équipe prêtes avant le premier tap (pas de squelette)
   const prefetch = (p: P) => { void LAZY[p]?.preload().catch(() => {}) }
-  return <C.Provider value={ctx}><MotionConfig reducedMotion="user"><div className="fixed inset-0 flex min-h-0 overflow-hidden bg-black text-white tabular-nums antialiased supports-[height:-webkit-fill-available]:min-h-[-webkit-fill-available]" style={font(desk)}>
+  return <C.Provider value={ctx}><MotionConfig reducedMotion="user"><div data-ak-shell className="fixed inset-0 flex min-h-0 overflow-hidden bg-black text-white tabular-nums antialiased supports-[height:-webkit-fill-available]:min-h-[-webkit-fill-available]" style={font(desk)}>
     {desk ? <><Side /><div className="flex min-w-0 flex-1 flex-col"><Top /><main className="relative flex min-h-0 flex-1 flex-col overflow-hidden"><Pages pkey={pkey} page={page} desk loading={loading} /></main></div><AnimatePresence>{chat && <Chat />}</AnimatePresence></>
       : <div className="flex min-h-0 min-w-0 flex-1 flex-col"><Pages pkey={pkey} page={page} desk={false} loading={loading} />{page !== "set" && <MobileNav page={page} go={go} badge={(fst.rows || []).filter(isLate).length} recLocked={!rr.reception} onCreate={onCreate} onIntent={prefetch} employee={isEmploye} />}<AnimatePresence>{chat && <Chat />}</AnimatePresence></div>}
     <AnimatePresence>{ed && <Suspense fallback={null}><DevisEditor key={ed.initial?.id || "new"} req={ed} clients={ctInfos(s)} onClose={() => setEd(null)} onSend={(dv: Devis) => { setEd(null); setM({ kind: "devisPrev", data: dv }) }}

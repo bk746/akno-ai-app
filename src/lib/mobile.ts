@@ -16,6 +16,13 @@ export function initMobile() {
   // Zoom résiduel au trackpad / Ctrl+molette sur les PWA de bureau : non concerné (on ne bloque que le tactile)
 
   const root = document.documentElement
+  const stand = () => {
+    const on = !!(window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone)
+    root.classList.toggle("ak-standalone", on)
+  }
+  stand()
+  try { window.matchMedia("(display-mode: standalone)").addEventListener("change", stand) } catch { /* */ }
+
   /* update80 · portrait uniquement : API Screen Orientation, plus une classe CSS de repli. */
   const lockPortrait = () => {
     try { void (screen.orientation as any)?.lock?.("portrait")?.catch?.(() => {}) } catch { /* non supporté */ }

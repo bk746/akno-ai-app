@@ -6,7 +6,7 @@ import { hapticTap } from "../../lib/haptics"
 import { CONTACTS_AVATAR_GRADIENT, initials, type Kind } from "../../lib/clientsCalc"
 import { supabase } from "../../lib/supabase"
 import { Segmented } from "../nav/IosPage"
-import { BackBtn, GlassBtn, PushScroll, TextAction, TextBack } from "./MPage"
+import { BackBtn, GlassBtn, PushScroll } from "./MPage"
 
 export type FAct = { I: any; l: string; href?: string; on?: () => void; ext?: boolean; dis?: boolean }
 
@@ -29,60 +29,18 @@ function ActBtnDark({ a }: { a: FAct }) {
   return <motion.button type="button" whileTap={{ scale: .9 }} disabled={a.dis || !a.on} onClick={() => { void hapticTap(); a.on?.() }} className={cls} aria-label={a.l}>{circle}{lab}</motion.button>
 }
 
-function ActBtn({ a }: { a: FAct }) {
-  const on = !a.dis && (!!a.href || !!a.on)
-  const inner = <>
-    <span className="flex h-7 w-7 items-center justify-center" style={{ color: on ? ACT_BLUE : ACT_MUTED }}><a.I size={22} strokeWidth={1.65} /></span>
-    <span className="text-[11px] font-medium leading-3" style={{ color: on ? ACT_BLUE : ACT_MUTED }}>{a.l}</span>
-  </>
-  const cls = "flex h-14 w-16 flex-col items-center justify-center gap-1 rounded-[12px] bg-[#fff] [-webkit-tap-highlight-color:transparent]"
-  if (a.href && !a.dis) return <motion.a whileTap={{ scale: .95 }} href={a.href} target={a.ext ? "_blank" : undefined} rel={a.ext ? "noreferrer" : undefined} onClick={() => { void hapticTap(); a.on?.() }} className={cls} aria-label={a.l}>{inner}</motion.a>
-  return <motion.button type="button" whileTap={{ scale: .95 }} disabled={a.dis || !a.on} onClick={() => { void hapticTap(); a.on?.() }} className={`${cls} disabled:opacity-100`} aria-label={a.l}>{inner}</motion.button>
-}
-
-function FicheSegmented<T extends string>({ value, items, onPick, label, layoutId }: { value: T; items: [T, ReactNode][]; onPick: (v: T) => void; label: string; layoutId: string }) {
-  return <div role="tablist" aria-label={label} className="relative flex h-[32px] w-full rounded-[9px] bg-[rgba(118,118,128,.12)] p-[2px]">
-    {items.map(([k, l]) => {
-      const on = value === k
-      return <button key={k} role="tab" type="button" aria-selected={on} onClick={() => { if (!on) { void hapticTap("select"); onPick(k) } }}
-        className={`relative z-[1] min-w-0 flex-1 rounded-[7px] text-[13px] outline-none [-webkit-tap-highlight-color:transparent] ${on ? "font-semibold text-[#000]" : "font-medium text-[rgba(0,0,0,.6)]"}`}>
-        {on && <motion.span layoutId={layoutId} aria-hidden className="absolute inset-0 rounded-[7px] bg-[#fff] shadow-[0_3px_8px_rgba(0,0,0,.12),0_3px_1px_rgba(0,0,0,.04)]" transition={{ type: "spring", stiffness: 520, damping: 40, mass: .7 }} />}
-        <span className="relative flex items-center justify-center truncate">{l}</span>
-      </button>
-    })}
-  </div>
-}
-
 export type Tab = "det" | "hist"
-export function FicheShell({ name, sub, status, avatar, acts, tab, onTab, onBack, onEdit, editLabel = "Modifier", children, extraTop, dark }: {
+export function FicheShell({ name, sub, status, avatar, acts, tab, onTab, onBack, onEdit, editLabel = "Modifier", children, extraTop }: {
   name: string; sub?: ReactNode; status?: ReactNode; avatar: ReactNode; acts: FAct[]; tab: Tab; onTab: (t: Tab) => void; onBack: () => void; onEdit?: () => void; editLabel?: string
-  children: ReactNode; extraTop?: ReactNode; /** fiches sombres (salarié) uniquement */
-  dark?: boolean
+  children: ReactNode; extraTop?: ReactNode
 }) {
-  if (dark) {
-    const headDark = <div className="relative" style={{ paddingTop: 6 }}>
-      <div className="flex flex-col items-center px-4">{avatar}<h1 className="mt-4 max-w-full truncate text-center text-[30px] font-semibold leading-9 tracking-[-0.025em] text-[#fff]">{name}</h1>{sub && <div className="mt-0.5 text-center text-[17px] leading-[22px] text-[rgba(235,235,245,.6)]">{sub}</div>}{status && <div className="mt-1.5 text-center text-[15px] leading-5">{status}</div>}</div>
-      <div className="flex justify-between px-6 pt-5">{acts.map(a => <ActBtnDark key={a.l} a={a} />)}</div>{extraTop}
-      <div className="px-[72px] pb-6 pt-6"><Segmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>
-    </div>
-    return <PushScroll dark at={300} title={name} left={<BackBtn on={onBack} dark />} right={onEdit ? <GlassBtn dark on={onEdit}>{editLabel}</GlassBtn> : undefined} head={headDark}><div className="px-4">{children}</div></PushScroll>
-  }
-  const head = <div className="bg-[#F2F2F7]">
-    <div className="flex flex-col items-center px-4 pt-2">
-      {avatar}
-      <h1 className="mt-3 max-w-full truncate text-center text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-[#000]">{name}</h1>
-      {sub && <div className="mt-0.5 text-center text-[15px] leading-5 text-[#6E6E73]">{sub}</div>}
-      {status && <div className="mt-1 text-center text-[15px] leading-5">{status}</div>}
-    </div>
-    <div className="mt-4 flex justify-center gap-2.5 px-4">{acts.map(a => <ActBtn key={a.l} a={a} />)}</div>
-    {extraTop}
-    <div className="mt-5 px-5"><FicheSegmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>
+  /* Fiche client UNIQUE (thème sombre) : en-tête flou fixe, le contenu défile dessous */
+  const headDark = <div className="relative" style={{ paddingTop: 6 }}>
+    <div className="flex flex-col items-center px-4">{avatar}<h1 className="mt-4 max-w-full truncate text-center text-[30px] font-semibold leading-9 tracking-[-0.025em] text-[#fff]">{name}</h1>{sub && <div className="mt-0.5 text-center text-[17px] leading-[22px] text-[rgba(235,235,245,.6)]">{sub}</div>}{status && <div className="mt-1.5 text-center text-[15px] leading-5">{status}</div>}</div>
+    <div className="flex justify-between px-6 pt-5">{acts.map(a => <ActBtnDark key={a.l} a={a} />)}</div>{extraTop}
+    <div className="px-[72px] pb-6 pt-6"><Segmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>
   </div>
-  return <div className="flex min-h-0 flex-1 flex-col bg-[#F2F2F7]">
-    <PushScroll dark={false} at={260} title={name} noFoot left={<TextBack on={onBack} />} right={onEdit ? <TextAction on={onEdit} label={editLabel}>{editLabel}</TextAction> : undefined} head={head}>
-      <div className="mt-2 px-5" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>{children}</div>
-    </PushScroll>
-  </div>
+  return <PushScroll dark overlay at={300} title={name} left={<BackBtn on={onBack} dark />} right={onEdit ? <GlassBtn dark on={onEdit}>{editLabel}</GlassBtn> : undefined} head={headDark}><div className="px-4">{children}</div></PushScroll>
 }
 
 /* ---- briques sombres (fiche contact) ---- */
