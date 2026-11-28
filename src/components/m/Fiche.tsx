@@ -1,6 +1,4 @@
-/* Refonte iOS passe 2 · fiches poussées (maquettes 01-Reception/fiche-contact, 02-Contacts/fiche-client, 04-Equipe/fiche-salarie) :
-   haut noir (retour + « Modifier », photo 96 pt, nom 30 pt, état, 4 actions rondes, Détails | Historique),
-   puis contenu : cartes sombres (contact issu d'un appel) ou feuille blanche (client, salarié). */
+/* Fiche client / appel style Contacts iOS (clair) : avatar, 4 actions #0A84FF, Détails | Historique, cartes blanches sur #F2F2F7. */
 import { type ReactNode, useEffect, useState } from "react"
 import { supabase } from "../../lib/supabase"
 import { motion } from "motion/react"
@@ -11,45 +9,47 @@ import { Segmented } from "../nav/IosPage"
 
 export type FAct = { I: any; l: string; href?: string; on?: () => void; ext?: boolean; dis?: boolean }
 
-function ActBtn({ a, primary, dark }: { a: FAct; primary?: boolean; dark?: boolean }) {
-  const circle = <span className={`flex items-center justify-center rounded-full ${dark ? "h-14 w-14" : "h-[52px] w-[52px]"}`} style={{ background: primary ? "#fff" : dark ? "#1C1C1E" : "rgba(255,255,255,.14)", color: primary ? "#000" : "#fff", boxShadow: dark && !primary ? "inset 0 .5px 0 rgba(255,255,255,.1)" : undefined }}><a.I size={21} strokeWidth={1.6} /></span>
-  const lab = <span className={`text-[12px] font-medium ${dark ? "text-[#AEAEB2]" : "text-[#EBEBF5]"}`}>{a.l}</span>
-  const cls = `flex w-[68px] flex-col items-center ${dark ? "gap-1.5" : "gap-[7px]"} [-webkit-tap-highlight-color:transparent] disabled:opacity-35`
+const ACT_BLUE = "#0A84FF"
+const ACT_GREY = "#C7C7CC"
+
+function ActBtn({ a }: { a: FAct }) {
+  const on = !a.dis && (!!a.href || !!a.on)
+  const circle = <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full text-white" style={{ background: on ? ACT_BLUE : ACT_GREY }}><a.I size={21} strokeWidth={1.6} /></span>
+  const lab = <span className="text-[12px] font-medium text-[#6E6E73]">{a.l}</span>
+  const cls = "flex w-[68px] flex-col items-center gap-[7px] [-webkit-tap-highlight-color:transparent]"
   if (a.href && !a.dis) return <motion.a whileTap={{ scale: .9 }} href={a.href} target={a.ext ? "_blank" : undefined} rel={a.ext ? "noreferrer" : undefined} onClick={() => { void hapticTap(); a.on?.() }} className={cls} aria-label={a.l}>{circle}{lab}</motion.a>
   return <motion.button type="button" whileTap={{ scale: .9 }} disabled={a.dis || !a.on} onClick={() => { void hapticTap(); a.on?.() }} className={cls} aria-label={a.l}>{circle}{lab}</motion.button>
 }
 
-/** sélecteur étroit en verre de la fiche contact (232 pt) */
-function NarrowSeg<T extends string>({ value, items, onPick }: { value: T; items: [T, string][]; onPick: (v: T) => void }) {
-  return <div role="tablist" className="mx-auto mt-6 flex h-9 w-[232px] rounded-[18px] border-[.5px] border-[rgba(255,255,255,.12)] bg-[rgba(120,120,128,.24)] p-[3px]">
-    {items.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={value === k} onClick={() => { if (value !== k) { void hapticTap("select"); onPick(k) } }}
-      className={`flex-1 rounded-[15px] text-[14px] ${value === k ? "bg-[rgba(255,255,255,.18)] font-semibold text-[#fff]" : "font-medium text-[#EBEBF5]"}`}>{l}</button>)}
-  </div>
-}
-
 export type Tab = "det" | "hist"
-export function FicheShell({ name, sub, status, avatar, acts, tab, onTab, onBack, onEdit, editLabel = "Modifier", dark, children, extraTop }: {
+export function FicheShell({ name, sub, status, avatar, acts, tab, onTab, onBack, onEdit, editLabel = "Modifier", children, extraTop, dark }: {
   name: string; sub?: ReactNode; status?: ReactNode; avatar: ReactNode; acts: FAct[]; tab: Tab; onTab: (t: Tab) => void; onBack: () => void; onEdit?: () => void; editLabel?: string
-  /** variante « contact » : tout en sombre, cartes #1C1C1E */
-  dark?: boolean; children: ReactNode; extraTop?: ReactNode
+  children: ReactNode; extraTop?: ReactNode; /** fiches sombres (salarié) uniquement */
+  dark?: boolean
 }) {
-  const head = <div className={`relative ${dark ? "bg-[radial-gradient(90%_380px_at_50%_120px,#2a2a2e,rgba(20,20,22,0)_70%),linear-gradient(#0d0d0f,#000_600px)]" : "bg-[#000]"}`} style={{ paddingTop: dark ? "calc(max(calc(var(--sat) + 5px), 6px) + 60px)" : "calc(max(calc(var(--sat) - 7px), 6px) + 52px)" }}>
+  if (dark) {
+    const headDark = <div className="relative bg-[#000]" style={{ paddingTop: "calc(max(calc(var(--sat) - 7px), 6px) + 52px)" }}>
+      <div className="flex flex-col items-center px-4">{avatar}<h1 className="mt-4 max-w-full truncate text-center text-[30px] font-semibold leading-9 tracking-[-0.025em] text-[#fff]">{name}</h1>{sub && <div className="mt-0.5 text-center text-[17px] leading-[22px] text-[rgba(235,235,245,.6)]">{sub}</div>}{status && <div className="mt-1.5 text-center text-[15px] leading-5">{status}</div>}</div>
+      <div className="flex justify-between px-6 pt-5">{acts.map(a => <ActBtn key={a.l} a={a} />)}</div>{extraTop}
+      <div className="px-5 pb-[62px] pt-6"><Segmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>
+    </div>
+    return <PushScroll dark at={300} title={name} left={<BackBtn on={onBack} dark />} right={onEdit ? <GlassBtn dark on={onEdit}>{editLabel}</GlassBtn> : undefined} head={headDark}><div className="px-4 pt-6">{children}</div></PushScroll>
+  }
+  const head = <div className="relative bg-[#F2F2F7]" style={{ paddingTop: "calc(max(calc(var(--sat) - 7px), 6px) + 52px)" }}>
     <div className="flex flex-col items-center px-4">
       {avatar}
-      <h1 className={`${dark ? "mt-3.5" : "mt-4"} max-w-full truncate text-center text-[30px] leading-9 tracking-[-0.025em] text-[#fff] ${dark ? "font-bold" : "font-semibold"}`}>{name}</h1>
-      {sub && <div className="mt-0.5 text-center text-[17px] leading-[22px] text-[rgba(235,235,245,.6)]">{sub}</div>}
-      {status && <div className={`${dark ? "mt-0.5" : "mt-1.5"} flex items-center justify-center gap-1.5 text-center text-[15px] leading-5`}>{status}</div>}
+      <h1 className="mt-4 max-w-full truncate text-center text-[30px] font-semibold leading-9 tracking-[-0.025em] text-[#000]">{name}</h1>
+      {sub && <div className="mt-0.5 text-center text-[17px] leading-[22px] text-[#6E6E73]">{sub}</div>}
+      {status && <div className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-[15px] leading-5">{status}</div>}
     </div>
-    <div className={`flex justify-between ${dark ? "px-[30px] pt-[22px]" : "px-[24px] pt-5"}`}>{acts.map((a, i) => <ActBtn key={a.l} a={a} primary={i === 0} dark={dark} />)}</div>
+    <div className="flex justify-between px-6 pt-5">{acts.map(a => <ActBtn key={a.l} a={a} />)}</div>
     {extraTop}
-    {dark ? <NarrowSeg value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} />
-      : <div className="px-5 pb-[62px] pt-6"><Segmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>}
+    <div className="px-5 pb-[62px] pt-6"><Segmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>
   </div>
-  return <PushScroll dark={dark ? true : undefined} at={dark ? 220 : 300} title={name} sub={typeof sub === "string" ? sub : undefined}
-    left={<BackBtn on={onBack} dark={dark} />} right={onEdit ? <GlassBtn dark={dark} on={onEdit}>{editLabel}</GlassBtn> : undefined}
+  return <PushScroll dark={false} at={300} title={name} sub={typeof sub === "string" ? sub : undefined}
+    left={<BackBtn on={onBack} />} right={onEdit ? <GlassBtn on={onEdit}>{editLabel}</GlassBtn> : undefined}
     head={head}>
-    {dark ? <div className="px-4 pt-6">{children}</div>
-      : <div className="ak-sheet akno-light relative z-[1] -mt-10 min-h-[60dvh] px-5 pb-2"><div aria-hidden className="ak-grab" /><div className="pt-1">{children}</div></div>}
+    <div className="relative z-[1] -mt-10 min-h-[60dvh] bg-[#F2F2F7] px-5 pb-2 pt-1">{children}</div>
   </PushScroll>
 }
 
@@ -68,7 +68,7 @@ export function KV({ k, v, href, first }: { k: string; v: ReactNode; href?: stri
   return href ? <a href={href} className={cls}>{inner}</a> : <div className={cls}>{inner}</div>
 }
 export const LSec = ({ t, aside, first }: { t: ReactNode; aside?: ReactNode; first?: boolean }) => <div className={`flex items-center justify-between px-0 pb-2.5 ${first ? "pt-5" : "pt-[26px]"}`}><h2 className="text-[22px] font-semibold leading-7 tracking-[-0.01em] text-[#000]">{t}</h2>{aside}</div>
-export const LCard = ({ children, className = "" }: { children: ReactNode; className?: string }) => <div className={`overflow-hidden rounded-[20px] bg-[#F2F2F7] ${className}`}>{children}</div>
+export const LCard = ({ children, className = "" }: { children: ReactNode; className?: string }) => <div className={`overflow-hidden rounded-[20px] bg-[#fff] shadow-[0_0_0_.5px_rgba(0,0,0,.04)] ${className}`}>{children}</div>
 /** ligne de document (devis / facture) d'une fiche : icône blanche 40 pt, titre, détail, montant + statut */
 export function DocLine({ I, t, s, am, st, on, first }: { I: any; t: string; s: ReactNode; am: string; st?: ReactNode; on?: () => void; first?: boolean }) {
   return <button type="button" onClick={() => { void hapticTap(); on?.() }} className={`relative flex h-[68px] w-full items-center pl-4 text-left active:bg-black/[.03] ${first ? "" : "before:absolute before:left-[68px] before:right-0 before:top-0 before:h-[.5px] before:bg-[rgba(60,60,67,.16)]"}`}>

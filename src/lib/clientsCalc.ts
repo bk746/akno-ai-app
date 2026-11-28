@@ -42,6 +42,15 @@ export function initials(name: string) {
   const w = name.replace(/^(m\.|mme|mr|monsieur|madame)\s+/i, "").replace(/[^\p{L}\s'-]/gu, " ").split(/[\s'-]+/).filter(Boolean)
   return ((w[0]?.[0] || "") + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] || "")).toUpperCase() || "?"
 }
+
+const AV_C = ["#0A84FF", "#30D158", "#FF9F0A", "#FF375F", "#BF5AF2", "#64D2FF", "#FFD60A"] as const
+/** Couleur d'avatar stable pour un nom / numéro de client. */
+export function clientColor(name: string) {
+  const k = ficheKey(name || "?")
+  let h = 0
+  for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0
+  return AV_C[(h >>> 0) % AV_C.length]
+}
 export function kindOf(name: string, f?: FicheRow) {
   if (f?.type_client) return f.type_client
   if (/\b(syndic|copropri)/i.test(name)) return "syndic" as Kind

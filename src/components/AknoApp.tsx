@@ -75,7 +75,8 @@ import { DocRow, StDot, BigEur, eurM, frShort, MO_L, type StT } from "./m/DocRow
 import { MListPage, PushLayer } from "./m/MPage"
 import SignSheet from "./m/SignSheet"
 import { AgDay, AgWeek, AgMonth, AgTeam, TeamPill, TeamFilterSheet, useAgendaM, addMonth, TODAY_M, dayLong, MONTHS_L, monOf as agMonOf } from "./m/MAgenda"
-import { FicheShell, DBlk, DRow, KV as MKV, LSec, LCard, DocLine, CallLine, Timeline, useClientFactures, requestEditClient, type FAct, type CFact } from "./m/Fiche"
+import { FicheShell, KV as MKV, LSec, LCard, DocLine, Timeline, useClientFactures, requestEditClient, type FAct, type CFact } from "./m/Fiche"
+import { clientColor } from "../lib/clientsCalc"
 import { chantiersOfClient } from "./chantiers/ClientChantiers"
 import { STATUS_COLOR, STATUS_LABEL, effectiveStatus, progressPct, rangeLabel } from "../lib/chantierCalc"
 import { SatThumb } from "./SatThumb"
@@ -1243,55 +1244,52 @@ function ClientSheet({ name, callId, eventId, close }: { name: string; callId?: 
     {hist.length > 0 && <><H>Historique</H><div className="relative pl-2">{hist.map((h, i) => <div key={i} className="relative flex gap-3 pb-4 last:pb-0">{i < hist.length - 1 && <span className="absolute left-[15px] top-8 bottom-0 w-px bg-white/[.08]" />}<span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[.06] text-white/60"><h.I size={14} strokeWidth={SW} /></span><div className="min-w-0 pt-1"><div className="truncate text-[14px]">{h.t}</div><div className={tx.cap}>{h.w}</div></div></div>)}</div></>}
   </Sheet>
 }
-/* passe 2 · fiche contact (issue d'un appel, sombre) / fiche client (feuille blanche) — maquettes 01-Reception/fiche-contact, 02-Contacts/fiche-client */
+/* Fiche client / appel (Réception, Clients) — style Contacts iOS, design clair unique */
 function MFiche({ nm, call, calls, playable, devis, evs, rels, fiche, ficheOk, reloadFiche, raw, ph, addr, email, st, close, seed, linked, cl, ev, existingDv, genBusy, genErr, generateDevis }: any) {
-  const { modal, setChat, go } = useC(), chs = useChantiers(), facts = useClientFactures(nm)
-  useEffect(() => { if (!chs.ready) void loadChantiers() }, [chs.ready])
+  const { modal, setChat, go } = useC(), facts = useClientFactures(nm)
   const [tab, setTab] = useState<"det" | "hist">("det"), [edit, setEdit] = useState(0)
-  const known = !!fiche || !!cl, dark = !!seed && !known
-  const myCh = chantiersOfClient(chs.rows, nm).sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""))
-  const chCur = myCh.find(c => effectiveStatus(c) === "in_progress") || myCh.find(c => effectiveStatus(c) === "upcoming") || myCh[0]
+  const known = !!fiche || !!cl
   const unknownName = /^((client )?inconnu\b.*)?$/i.test(String(nm).trim())
+  const phoneAsName = /^[+\d\s.]+$/.test(String(nm).trim())
+  const title = unknownName && phoneAsName ? (ph || nm) : nm
   const onDevis = () => call ? void generateDevis() : modal({ kind: "devis", data: { client: nm, objet: ev?.topic || call?.besoin || call?.topic } })
   const acts: FAct[] = [{ I: Phone, l: "Appeler", href: raw ? `tel:${raw}` : undefined, dis: !raw }, { I: MessageSquareText, l: "SMS", href: raw ? `sms:${raw}` : undefined, dis: !raw },
-    { I: Navigation, l: "Itinéraire", href: addr ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}` : undefined, ext: true, dis: !addr }, { I: FileText, l: genBusy ? "…" : "Devis", on: onDevis }]
-  const status = call?.callback ? <span className="font-medium text-[#FF6961]">À rappeler{call.urgent ? " · urgent" : call.rappelAt ? ` · ${call.rappelAt}` : ""}</span>
-    : chCur ? <span className="text-[rgba(235,235,245,.78)]"><i aria-hidden className="mr-1.5 inline-block h-[7px] w-[7px] rounded-full align-middle" style={{ background: effectiveStatus(chCur) === "in_progress" ? "#30D158" : effectiveStatus(chCur) === "upcoming" ? "#0A84FF" : "#8E8E93" }} />{STATUS_LABEL[effectiveStatus(chCur)] === "En cours" ? "Chantier en cours" : STATUS_LABEL[effectiveStatus(chCur)] === "À venir" ? "Chantier à venir" : "Chantier terminé"} · {chCur.title}</span>
-    : <span className="text-[rgba(235,235,245,.78)]">{st[0]}</span>
-  const avatar = <span className="flex h-24 w-24 items-center justify-center rounded-full text-[36px] font-semibold tracking-[-0.01em] text-[#fff]" style={dark ? { background: "linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07))", border: ".5px solid rgba(255,255,255,.35)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.45),0 10px 30px rgba(0,0,0,.5)" } : { background: "linear-gradient(180deg,#A2A2A7,#7C7C81)", boxShadow: "0 0 0 1px rgba(255,255,255,.16)" }}>{initials(nm)}</span>
+    { I: Navigation, l: "Itinéraire", href: addr ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}` : undefined, ext: true, dis: !addr }, { I: FileText, l: genBusy ? "…" : "Devis", on: onDevis, dis: genBusy }]
+  const status = call?.callback ? <span className="font-medium text-[#FF3B30]">À rappeler{call.urgent ? " · urgent" : call.rappelAt ? ` · ${call.rappelAt}` : ""}</span>
+    : !call?.callback && /^À rappeler/i.test(String(st[0])) ? <span className="font-medium text-[#FF3B30]">{st[0]}</span>
+    : <span className="text-[#6E6E73]">{st[0]}</span>
+  const avLabel = !known && (unknownName || phoneAsName) ? (phoneAsName && unknownName ? "+" : initials(title)) : initials(title)
+  const avatar = <span className="flex h-24 w-24 items-center justify-center rounded-full text-[36px] font-semibold tracking-[-0.01em] text-white shadow-[0_4px_16px_rgba(0,0,0,.12)]" style={{ background: clientColor(title) }}>{avLabel}</span>
   const when = (x: Call) => `${x.day || "Aujourd'hui"}, ${x.time}${x.dur ? ` · ${x.dur}` : ""}`
-  const addClient = () => { close(); requestNewClient({ name: unknownName || /^[+\d\s.]+$/.test(nm) ? "" : nm, phone: raw, addr: addr || undefined, email: email || undefined, origine: "appel" }); go("cl") }
+  const addClient = () => { close(); requestNewClient({ name: unknownName || phoneAsName ? "" : nm, phone: raw, addr: addr || undefined, email: email || undefined, origine: "appel" }); go("cl") }
   const today = new Date().toISOString().slice(0, 10)
   const fLate = (f: CFact) => f.type !== "avoir" && (f.statut === "emise" || f.statut === "envoyee") && !!f.date_echeance && f.date_echeance < today
   const dvSt = (d: Devis) => d.status === "val" ? <StDot t="blue">Signé</StDot> : d.status === "ref" ? <StDot t="red">Refusé</StDot> : d.status === "brouillon" || d.status === "aval" ? <StDot t="draft">Brouillon</StDot> : <StDot t="grey">{ST[d.status][0]}</StDot>
   const hist = [...calls.map((x: Call) => ({ t: `Appel · ${x.tag || x.topic}`, w: when(x), hot: false })), ...evs.map((e: Ev) => ({ t: `RDV · ${e.topic}`, w: `${fmtD(e.date)} · ${hh(e.start)}` })),
     ...rels.map((r: any) => ({ t: `${r.type} · ${r.canal}`, w: `${r.date} · ${RS[r.status as keyof typeof RS][0]}` })), ...devis.map((d: Devis) => ({ t: `Devis N° ${d.num} · ${eur(d.amount)}`, w: ST[d.status][0] })),
     ...(facts || []).map(f => ({ t: `Facture ${f.numero || "(brouillon)"} · ${e2(Number(f.total_ttc))}`, w: f.date_emission ? new Date(f.date_emission + "T12:00:00").toLocaleDateString("fr-FR") : "Non émise" }))].map((h, i) => ({ ...h, hot: i === 0 }))
-  const editor = edit > 0 && <div className={dark ? "" : "akno-light"}><FicheEditor key={edit} startEdit name={nm} fiche={fiche} available={ficheOk} defaults={{ phone: ph, email, addr }} onSaved={() => { reloadFiche(); void loadClients(); setEdit(0) }} onCancel={() => setEdit(0)} /></div>
+  const editor = edit > 0 && <div className="akno-light"><FicheEditor key={edit} startEdit name={nm} fiche={fiche} available={ficheOk} defaults={{ phone: ph, email, addr }} onSaved={() => { reloadFiche(); void loadClients(); setEdit(0) }} onCancel={() => setEdit(0)} /></div>
   const player = playable && <div className="mt-3"><CallInline call={playable} onMic={() => { close(); setChat(true) }} /></div>
   const notes = fiche?.notes || ""
-  const histV = hist.length ? <Timeline dark={dark} items={hist} /> : <p className={`text-[15px] ${dark ? "text-[#8E8E93]" : "text-[#6E6E73]"}`}>Aucun historique pour l'instant.</p>
-  return <PushLayer dark={dark} onClose={close} label={`Fiche de ${nm}`}>
-    <FicheShell dark={dark} name={nm} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>
-      {genErr && <div className="mb-3 text-[13px] text-[#FF6961]">{genErr}</div>}
-      {editor ? editor : tab === "hist" ? <div className={dark ? "" : "pt-5"}>{histV}</div> : dark ? <>
-        {call && <DBlk className="px-5 pb-[18px] pt-4"><div className="text-[13px] leading-4 text-[#8E8E93]">Dernier appel</div><div className="mt-1 text-[17px] font-semibold leading-[22px] text-[#fff]">{when(call)}</div>{(call.note || call.besoin) && <p className="mt-2 text-[15px] leading-[21px] text-[#C7C7CC]">{call.note || call.besoin}</p>}{player}</DBlk>}
-        <DBlk>{[raw && ["Téléphone", ph, `tel:${raw}`], email && ["E-mail", email, `mailto:${email}`], addr && ["Adresse", addr, `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`]].filter(Boolean).map((r: any, i) => <DRow key={r[0]} first={i === 0} l={r[0]} v={r[1]} href={r[2]} />)}</DBlk>
-        <DBlk className="px-5 pb-[18px] pt-4"><div className="text-[13px] leading-4 text-[#8E8E93]">Notes</div><p className={`mt-1.5 whitespace-pre-line text-[15px] leading-[21px] ${notes ? "text-[#C7C7CC]" : "text-[#8E8E93]"}`}>{notes || "Aucune note. Code d'accès, préférences, matériel…"}</p></DBlk>
-        {(seed || linked || call) && !unknownName && <DBlk><button type="button" onClick={addClient} className="flex h-14 w-full items-center px-5 text-left text-[17px] font-semibold text-[#fff]">Ajouter aux clients</button></DBlk>}
-        {(seed || linked || call) && unknownName && <DBlk><button type="button" onClick={addClient} className="flex h-14 w-full items-center px-5 text-left text-[17px] font-semibold text-[#fff]">Ajouter aux clients</button></DBlk>}
-      </> : <>
-        <LSec first t="Coordonnées" />
-        <LCard>{raw && <MKV first k="Téléphone" v={ph} href={`tel:${raw}`} />}{email && <MKV first={!raw} k="E-mail" v={email} href={`mailto:${email}`} />}{addr && <MKV first={!raw && !email} k="Adresse" v={String(addr).replace(/,\s*(\d{5})/, "\n$1")} />}{!raw && !email && !addr && <div className="px-[18px] py-4 text-[15px] text-[#6E6E73]">Aucune coordonnée. Touchez Modifier.</div>}</LCard>
-        {myCh.length > 0 && <><LSec t={myCh.length > 1 ? "Chantiers" : "Chantier"} /><LCard>{myCh.map((c, i) => { const es = effectiveStatus(c), pct = progressPct(c); return <button key={c.id} type="button" onClick={() => { close(); requestOpenChantier(c.id); go("ch") }} className={`relative flex h-[84px] w-full items-center px-4 text-left ${i ? "before:absolute before:left-4 before:right-0 before:top-0 before:h-[.5px] before:bg-[rgba(60,60,67,.16)]" : ""}`}>
-          <span className="mr-3 h-14 w-14 shrink-0 overflow-hidden rounded-[14px] bg-[#E5E5EA] shadow-[0_0_0_.5px_rgba(0,0,0,.08)]">{c.lat != null && c.lng != null && <SatThumb lat={c.lat} lng={c.lng} size={56} color={STATUS_COLOR[es]} />}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-medium leading-[22px] text-[#000]">{c.title}</span><span className="block truncate text-[14px] leading-[19px] text-[#6E6E73]"><b className="font-semibold" style={{ color: es === "in_progress" ? "#248A3D" : es === "upcoming" ? "#0071E3" : "#6E6E73" }}>● {STATUS_LABEL[es]}</b> · {rangeLabel(c)}</span><span className="mt-2 block h-1 overflow-hidden rounded-sm bg-[rgba(60,60,67,.16)]"><i className="block h-full rounded-sm bg-[#000]" style={{ width: `${pct}%` }} /></span></span>
-        </button> })}</LCard></>}
+  const histV = hist.length ? <Timeline items={hist} /> : <p className="text-[15px] text-[#6E6E73]">Aucun historique pour l'instant.</p>
+  const lastCall = call || calls[0]
+  const showAdd = (seed || linked || call) && !known
+  return <PushLayer onClose={close} label={`Fiche de ${title}`} bg="#F2F2F7">
+    <FicheShell name={title} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>
+      {genErr && <div className="mb-3 text-[13px] text-[#FF3B30]">{genErr}</div>}
+      {editor ? editor : tab === "hist" ? <div className="pt-5">{histV}</div> : <>
+        {lastCall && <><LSec first t="Dernier appel" /><LCard className="px-[18px] py-4">
+          <div className="flex items-baseline justify-between gap-2"><span className="truncate text-[17px] font-medium leading-[22px] text-[#000]">{lastCall.besoin || lastCall.topic || "Appel"}</span><span className="shrink-0 text-[13px] text-[#6E6E73]">{when(lastCall)}</span></div>
+          {(lastCall.note || lastCall.besoin) && <p className="mt-2 text-[15px] leading-[21px] text-[#3C3C43]">{lastCall.note || lastCall.besoin}</p>}
+          {player}
+        </LCard></>}
+        <LSec t="Coordonnées" />
+        <LCard>{raw && <MKV first k="Téléphone" v={ph} href={`tel:${raw}`} />}{email && <MKV first={!raw} k="E-mail" v={email} href={`mailto:${email}`} />}{addr && <MKV first={!raw && !email} k="Adresse" v={String(addr).replace(/,\s*(\d{5})/, "\n$1")} />}{!raw && !email && !addr && <div className="px-[18px] py-4 text-[15px] text-[#6E6E73]">Aucune coordonnée. Touchez Modifier.</div>}
+          {showAdd && <button type="button" onClick={addClient} className="relative flex h-14 w-full items-center border-t border-[rgba(60,60,67,.16)] px-[18px] text-left text-[17px] font-semibold text-[#0A84FF]">Ajouter aux clients</button>}</LCard>
         {(devis.length > 0 || (facts && facts.length > 0)) && <><LSec t="Devis et factures" /><LCard>
           {devis.map((d: Devis, i: number) => <DocLine key={d.id} first={i === 0} I={FileText} t={`Devis N° ${d.num}`} s={d.objet} am={eurM(d.amount)} st={dvSt(d)} on={() => modal({ kind: "devisPrev", data: d })} />)}
           {(facts || []).map((f, i) => <DocLine key={f.id} first={!devis.length && i === 0} I={FileText} t={`Facture ${f.numero || "(brouillon)"}`} s={[f.objet, f.date_echeance && `échéance ${frShort(f.date_echeance)}`].filter(Boolean).join(" · ") || (f.date_emission ? frShort(f.date_emission) : "Non émise")} am={eurM(Number(f.total_ttc))} st={fLate(f) ? <StDot t="orange">En retard</StDot> : f.statut === "payee" ? <StDot t="grey">Payée</StDot> : f.statut === "brouillon" ? <StDot t="draft">Brouillon</StDot> : <StDot t="grey">À payer</StDot>} on={() => modal({ kind: "factures", data: { id: f.id } })} />)}
         </LCard></>}
-        {calls.length > 0 && <><LSec t="Appels" /><LCard>{calls.map((c: Call, i: number) => <CallLine key={c.id} first={i === 0} t={c.besoin || c.topic || "Appel"} m={`${c.day || "Aujourd'hui"}, ${c.time}`} s={c.note}>{c.recording && <div className="mt-2.5"><CallInline call={c} onMic={() => { close(); setChat(true) }} /></div>}</CallLine>)}</LCard></>}
         <LSec t="Notes" /><LCard className="px-[18px] py-4"><p className={`whitespace-pre-line text-[17px] leading-[23px] ${notes ? "text-[#000]" : "text-[#6E6E73]"}`}>{notes || "Aucune note. Code d'accès, préférences, matériel…"}</p></LCard>
       </>}
     </FicheShell>

@@ -504,5 +504,11 @@ button, a, [role="button"], [role="tab"], [data-press], [data-hit], [data-qa], [
 .nav-dark [data-bar-pill] [data-tab][aria-current=page]{color:#fff!important}
 .nav-dark [data-tab-pill]{background:rgba(255,255,255,.14)!important}
 .nav-dark [data-mobile-nav-fade]{opacity:0}
+/* fiche poussée : barre d'onglets glisse vers le bas (même courbe que le push) */
+[data-mobile-nav],[data-mobile-nav-fade]{transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .45s cubic-bezier(.32,.72,0,1);will-change:transform,opacity}
+.nav-push [data-mobile-nav],.nav-push [data-mobile-nav-fade]{transform:translate3d(0,calc(var(--nav-gap,12px) + var(--sab,0px) + 88px),0);opacity:0;pointer-events:none!important}
+@media (prefers-reduced-motion:reduce){
+  .nav-push [data-mobile-nav],.nav-push [data-mobile-nav-fade]{transition:opacity .2s ease;transform:none}
+}
 /* Chantiers (carte Plans) : pas de bande blanche sous la barre d'onglets ; la carte va jusqu'en bas */
 .nav-ch-map [data-mobile-nav-fade]{opacity:0!important}
