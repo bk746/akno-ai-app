@@ -340,7 +340,7 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
   </div>
 
   const restorePill = <AnimatePresence initial={false}>{restoreNew && st === "new" && !doc.client && !doc.items.length && <div key="rp" className="mb-5 flex justify-center">
-    <Pill onDismiss={() => { dropLocal("new"); setRestoreNew(null) }} action={<button type="button" onClick={() => { setDoc(restoreNew); setRestoreNew(null); setSiteDiff(!!restoreNew.meta?.site); setCoordOpen(!(restoreNew.email || restoreNew.phone || restoreNew.addr)) }} className="shrink-0 rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold text-black">Reprendre</button>}>Brouillon{restoreNew.client ? ` · ${restoreNew.client}` : ""} gardé</Pill>
+    <Pill onDismiss={() => { dropLocal("new"); setRestoreNew(null) }} action={<button type="button" onClick={() => { setDoc(restoreNew); setRestoreNew(null); setSiteDiff(!!restoreNew.meta?.site); setCoordOpen(!(restoreNew.email || restoreNew.phone || restoreNew.addr)) }} className={`shrink-0 rounded-full px-3 py-1 text-[12.5px] font-semibold ${desk ? "bg-white text-black" : "bg-[#0A84FF] text-white"}`}>Reprendre</button>}>Brouillon{restoreNew.client ? ` · ${restoreNew.client}` : ""} gardé</Pill>
   </div>}</AnimatePresence>
 
   const dlgs = <>
@@ -364,7 +364,7 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
   </>
   const label = num ? `Devis N° ${num}` : "Nouveau devis"
   /* ---------- passe 2 · mobile fidèle à la maquette 06-Factures/nouveau-devis (fond clair, 4 étapes, un seul bouton) ---------- */
-  const StepM = ({ n, t, aside, first }: { n: number; t: string; aside?: ReactNode; first?: boolean }) => <div className={`flex items-center justify-between pb-2.5 ${first ? "pt-3" : "pt-7"}`}><h2 className="flex items-center gap-2.5 text-[22px] font-semibold leading-7 text-[#000]"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#000] text-[13px] font-semibold text-[#fff]">{n}</span>{t}</h2>{aside}</div>
+  const StepM = ({ n, t, aside, first }: { n: number; t: string; aside?: ReactNode; first?: boolean }) => <div className={`flex items-center justify-between pb-2.5 ${first ? "pt-3" : "pt-7"}`}><h2 className="flex items-center gap-2.5 text-[22px] font-semibold leading-7 text-[#000]"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0A84FF] text-[13px] font-semibold text-[#fff]">{n}</span>{t}</h2>{aside}</div>
   const cardM = "overflow-hidden rounded-[20px] bg-[#fff]"
   const sepM = "relative before:absolute before:left-4 before:right-0 before:top-0 before:h-[.5px] before:bg-[rgba(60,60,67,.16)]"
   const cityM = (a: string) => { const m = a.match(/\d{5}\s+([^,]+)/); return (m ? m[1] : a.split(",").slice(-1)[0] || "").trim() }
@@ -375,9 +375,9 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
   const qtyL = (x: EdLine) => `${fmtN(x.q)}${x.u === "h" ? " h" : ""} × ${fmtE(x.pu)}`
   const mBody = <>
     <div className="flex h-[54px] shrink-0 items-center justify-between px-5 pt-2.5">
-      <button type="button" onClick={() => void close()} className="text-[17px] text-[#000] active:opacity-60">Annuler</button>
+      <button type="button" onClick={() => void close()} className="text-[17px] font-normal text-[#0A84FF] active:opacity-60">Annuler</button>
       <span className="truncate px-2 text-[17px] font-semibold text-[#000]">{label}</span>
-      <button type="button" onClick={() => setPreview(true)} className="text-[17px] font-semibold text-[#000] active:opacity-60">Aperçu</button>
+      <button type="button" onClick={() => setPreview(true)} className="text-[17px] font-normal text-[#0A84FF] active:opacity-60">Aperçu</button>
     </div>
     {st === "error" && err && !errQuiet && <div role="alert" className="mx-5 mb-1 flex items-center gap-2 rounded-[14px] bg-[#FFE5E3] px-3.5 py-2.5 text-[14px] text-[#B3261E]"><AlertCircle size={15} className="shrink-0" /><span className="flex-1">{err}</span><button type="button" onClick={() => void saveNow()} className="font-semibold">Réessayer</button></div>}
     <div data-devis-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5" style={{ paddingBottom: `calc(${footH}px + 24px)` }}>
@@ -449,7 +449,7 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
       </div>
     </div>
     <div ref={footRef} data-devis-footer className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#F2F2F7] via-[#F2F2F7] to-[rgba(242,242,247,0)] px-5 pt-5" style={{ paddingBottom: "max(12px, var(--sab))" }}>
-      <button type="button" data-send-devis onClick={() => void send()} className="flex h-[56px] w-full items-center justify-center rounded-full bg-[#000] text-[17px] font-semibold text-[#fff] active:scale-[.98]">Envoyer pour signature</button>
+      <button type="button" data-send-devis disabled={!doc.client.trim() || !doc.items.some(x => x.k !== "sec" && x.q * x.pu > 0)} onClick={() => void send()} className="flex h-[56px] w-full items-center justify-center rounded-full bg-[#0A84FF] text-[17px] font-semibold text-[#fff] active:scale-[.98] disabled:opacity-40 disabled:active:scale-100">Envoyer pour signature</button>
     </div>
   </>
   const body = <>
@@ -519,7 +519,7 @@ function AddPrestaRow({ onPick, onCreate, light }: { onPick: (p: Prestation) => 
   }
   return <div data-add-presta className={light ? "relative" : "relative mt-2.5"}>
     <div className={light ? "flex h-[56px] items-center gap-3 px-4" : "flex h-12 items-center gap-2 rounded-[16px] bg-[#141416] px-3.5 ring-1 ring-white/[.06]"}>
-      {light ? <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#000] text-[#fff]"><Plus size={17} strokeWidth={2.4} /></span> : <Plus size={16} strokeWidth={2.2} className="shrink-0 text-[#7EA6FF]" />}
+      {light ? <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0A84FF] text-[#fff]"><Plus size={17} strokeWidth={2.4} /></span> : <Plus size={16} strokeWidth={2.2} className="shrink-0 text-[#7EA6FF]" />}
       <input data-add-presta-input value={q} maxLength={200} placeholder="Ajouter une prestation" aria-label="Ajouter une prestation" autoComplete="off" autoCorrect="off" className={light ? "h-full min-w-0 flex-1 bg-transparent text-[17px] text-[#000] outline-none placeholder:text-[#000]" : "h-full min-w-0 flex-1 bg-transparent text-[15.5px] text-white outline-none placeholder:text-white/40"}
         onChange={e => { setQ(e.target.value); setOn(true) }} onFocus={() => setOn(true)} onBlur={() => setTimeout(() => setOn(false), 180)}
         onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); commit(q) } }} />
