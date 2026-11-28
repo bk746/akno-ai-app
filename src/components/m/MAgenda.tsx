@@ -10,7 +10,7 @@ import { addDays } from "../../lib/store"
 import { loadChantiers, teamOf, useChantiers, type Employe } from "../../lib/chantiers"
 import { effectiveStatus } from "../../lib/chantierCalc"
 import { EmpAvatar } from "../chantiers/parts"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { hapticTap } from "../../lib/haptics"
 
 export type AgV = "j" | "s" | "m" | "e"
@@ -207,7 +207,7 @@ export function TeamFilterSheet({ emps, sel, onDone, onClose }: { emps: Employe[
   const tog = (id: string) => { void hapticTap("select"); setX(v => v.includes(id) ? v.filter(y => y !== id) : [...v, id]) }
   const Ck = ({ on, c }: { on: boolean; c: string }) => <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={on ? { background: c } : { boxShadow: "inset 0 0 0 1.5px #C7C7CC" }}>{on && <Check size={14} strokeWidth={2.6} className="text-[#fff]" />}</span>
   const row = "relative flex h-16 w-full items-center gap-3 px-4 text-left"
-  return <ModalSheet label="Équipe" onClose={onClose} z={60} backdrop="bg-black/40" className="rounded-t-[40px] bg-[#F2F2F7] px-5 pt-2" style={{ paddingBottom: "max(var(--sab), 20px)" }}>
+  return <IosSheet label="Équipe" onClose={onClose} z={60} backdrop="bg-black/40" className="rounded-t-[40px] bg-[#F2F2F7] px-5 pt-2" style={{ paddingBottom: "max(var(--sab), 20px)" }}>
     <div className="akno-light">
       <div className="flex items-center justify-between pb-4 pt-1"><h2 className="text-[22px] font-semibold text-[#000]">Équipe</h2><button type="button" onClick={() => { void hapticTap(); onDone(x.length === emps.length || !x.length ? null : x) }} className="h-9 rounded-[18px] bg-[#000] px-4 text-[15px] font-semibold text-[#fff]">OK</button></div>
       <div className="overflow-hidden rounded-[20px] bg-[#fff]">
@@ -216,7 +216,7 @@ export function TeamFilterSheet({ emps, sel, onDone, onClose }: { emps: Employe[
       </div>
       {!emps.length && <p className="px-1 pt-4 text-[14px] text-[#6E6E73]">Ajoutez vos salariés dans Réglages › Salariés.</p>}
     </div>
-  </ModalSheet>
+  </IosSheet>
 }
 
 /** état partagé de l'agenda mobile */

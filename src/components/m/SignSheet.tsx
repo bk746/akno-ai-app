@@ -3,7 +3,7 @@
    (POST /api/devis-public action « sign » : nom, signature tracée, consentement, empreinte SHA-256, journal de preuve). */
 import { useEffect, useRef, useState } from "react"
 import { Check, ChevronRight, FileText, Lock, Loader2, X } from "lucide-react"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { tvaReduiteDevis } from "../../lib/devisDoc"
 import { hapticTap } from "../../lib/haptics"
 import type { Devis } from "../../lib/store"
@@ -59,7 +59,7 @@ export default function SignSheet({ dv, onClose, onSigned, onConvert, onPdf, cha
   }
   const num = `N° ${info?.numero || dv.num}`
   const row = "flex min-h-[52px] items-center justify-between gap-3 px-[18px]", sep = "border-t border-[rgba(60,60,67,.16)]"
-  return <ModalSheet label="Signature" onClose={onClose} z={60} size="large" className="bg-[#F2F2F7]">
+  return <IosSheet label="Signature" onClose={onClose} z={60} size="large" className="bg-[#F2F2F7]">
     <div className="akno-light flex h-full min-h-0 flex-col">
       <div className="flex h-[54px] shrink-0 items-center justify-between px-5 pt-2.5">
         {done ? <span className="w-16" /> : <button type="button" onClick={onClose} className="text-[17px] text-[#000]">Fermer</button>}
@@ -107,5 +107,5 @@ export default function SignSheet({ dv, onClose, onSigned, onConvert, onPdf, cha
           </div>
         </>}
     </div>
-  </ModalSheet>
+  </IosSheet>
 }

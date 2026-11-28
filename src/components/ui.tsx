@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/
 import { LIST } from "../lib/motion"
 import { PhoneCall, CalendarDays, Repeat2, Receipt, Search, X, ChevronRight } from "lucide-react"
 import type { St } from "../lib/store"
-import ModalSheet from "./sheet/ModalSheet"
+import IosSheet from "./nav/IosSheet"
 
 export type K = "rec" | "ag" | "rel" | "dev"
 export type P = K | "set" | "fac" | "ch" | "eq" | "cl"
@@ -133,38 +133,13 @@ export const inp = "h-12 w-full rounded-[14px] border border-transparent bg-whit
 export const dt = inp + " akno-dt text-[16px]"
 export const F = ({ l, children }: any) => <label className="block"><span className="mb-2 block px-1 text-[13px] text-white/50">{l}</span>{children}</label>
 
-/* update67 · feuille générique : même composant que toutes les feuilles de l'app (ModalSheet, façon iOS)
-   update73 · pied de feuille = un seul bloc plein (plus de dégradé ni de boutons flottants) ; le contenu réserve la hauteur
-   réelle du pied (mesurée) et, quand un champ prend le focus (clavier ouvert), il défile pour que ce champ reste visible
-   AU-DESSUS du pied : le pied ne recouvre plus jamais le champ en cours de saisie. */
+/* update67 · feuille générique : IosSheet (en-tête fixe, contenu défilant, pied fixe) */
 export function Sheet({ title, sub, onClose, children, c, footer, z = 50, focusClient }: any) {
-  const { desk } = useC(), sc = useRef<HTMLDivElement>(null), ft = useRef<HTMLDivElement>(null), [fh, setFh] = useState(0)
+  const { desk } = useC(), sc = useRef<HTMLDivElement>(null)
   const onEntered = () => { if (!desk && focusClient) sc.current?.querySelector<HTMLInputElement>('input[list="akno-clients"]')?.focus({ preventScroll: true }) }
-  useEffect(() => {
-    const f = ft.current; if (!f) return
-    const ro = new ResizeObserver(() => setFh(Math.ceil(f.getBoundingClientRect().height))); ro.observe(f); return () => ro.disconnect()
-  }, [!!footer]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const el = sc.current; if (!el) return
-    let t = 0
-    const reveal = () => {
-      const a = document.activeElement as HTMLElement | null; if (!a || !el.contains(a) || a === el) return
-      const r = a.getBoundingClientRect(), box = el.getBoundingClientRect(), limit = ft.current ? ft.current.getBoundingClientRect().top - 12 : box.bottom - 12
-      if (r.bottom > limit) el.scrollBy({ top: r.bottom - limit, behavior: "smooth" })
-      else if (r.top < box.top + 8) el.scrollBy({ top: r.top - box.top - 8, behavior: "smooth" })
-    }
-    const onFocus = () => { clearTimeout(t); reveal(); t = window.setTimeout(reveal, 340) } // 2e passe : après l'ouverture du clavier
-    const vv = window.visualViewport, onVV = () => { clearTimeout(t); t = window.setTimeout(reveal, 60) }
-    el.addEventListener("focusin", onFocus); vv?.addEventListener("resize", onVV)
-    return () => { clearTimeout(t); el.removeEventListener("focusin", onFocus); vv?.removeEventListener("resize", onVV) }
-  }, [])
-  const padB = footer ? (fh ? fh + 20 : desk ? 104 : 132) : undefined
-  return <ModalSheet label={title} onClose={onClose} desk={desk} z={z} onEntered={onEntered} className={`bg-[#121214] ${desk ? "" : "border-t border-white/[.08]"}`} deskClass="max-w-[480px]">
-      <div ref={sc} data-sheet-scroll className={`min-h-0 overflow-y-auto overscroll-contain ${footer ? "flex-1" : ""} ${desk ? (footer ? "px-6 pt-6" : "p-6") : "px-5 pt-3"}`} style={footer ? { paddingBottom: padB, scrollPaddingBottom: padB } : desk ? {} : { paddingBottom: "max(28px, var(--sab))" }}>
-      {!desk && <div aria-hidden className="mb-4 h-[5px]" />}
-      <div data-sheet-header className="mb-6 flex items-center gap-3">{c && <Circ><Blob c={c} s={20} /></Circ>}<div className="min-w-0"><div className={`truncate ${tx.title}`}>{title}</div>{sub && <div className={`truncate ${tx.cap}`}>{sub}</div>}</div><button type="button" aria-label="Fermer" onClick={onClose} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[.07] text-white/70 hover:text-white"><X size={IS} strokeWidth={SW} /></button></div>
-      {children}</div>
-      {footer && <div ref={ft} data-sheet-footer className={`absolute inset-x-0 bottom-0 z-10 border-t border-white/[.07] bg-[#121214] ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`} style={{ paddingBottom: desk ? undefined : "max(14px, calc(var(--sab) - var(--kb, 0px)))" }}>{footer}</div>}
-  </ModalSheet>
+  const header = <div data-sheet-header className={`flex items-center gap-3 ${desk ? "px-6 pt-6" : "px-5 pt-3"} mb-6`}>{c && <Circ><Blob c={c} s={20} /></Circ>}<div className="min-w-0"><div className={`truncate ${tx.title}`}>{title}</div>{sub && <div className={`truncate ${tx.cap}`}>{sub}</div>}</div><button type="button" aria-label="Fermer" onClick={onClose} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[.07] text-white/70 hover:text-white"><X size={IS} strokeWidth={SW} /></button></div>
+  return <IosSheet label={title} onClose={onClose} desk={desk} z={z} onEntered={onEntered} scrollRef={sc} header={header} footer={footer}
+    bodyClassName={desk ? (footer ? "px-6" : "p-6") : "px-5"}
+    className={`bg-[#121214] ${desk ? "" : "border-t border-white/[.08]"}`} deskClass="max-w-[480px]">{children}</IosSheet>
 }
 export const Sub = ({ children, dot }: any) => dot ? <Chip c={dot}>{children}</Chip> : <div className={tx.cap}>{children}</div>

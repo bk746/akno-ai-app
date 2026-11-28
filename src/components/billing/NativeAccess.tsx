@@ -4,7 +4,7 @@
 import type { ReactNode } from "react"
 import { LogOut, ShieldCheck } from "lucide-react"
 import { supabase } from "../../lib/supabase"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { A, Blob, Btn } from "../ui"
 import { reloadAccount } from "../../lib/accountApi"
 
@@ -27,13 +27,13 @@ export function NativeNoAccess() {
 
 /** Feuille : fonction non incluse dans l'accès actuel (remplace « Ajouter l'option » / « Passer en Clients »). À placer dans <AnimatePresence>. */
 export function NativeNotIncluded({ what, close }: { what: string; close: () => void }) {
-  return <ModalSheet label={what} onClose={close} z={85} className="bg-[#121214] border-t border-white/[.08]" deskClass="max-w-[440px]">
+  return <IosSheet label={what} onClose={close} z={85} className="bg-[#121214] border-t border-white/[.08]" deskClass="max-w-[440px]">
     <div data-testid="native-not-included" className="px-5 pb-[max(calc(var(--sab)+12px),24px)] pt-5 text-center">
       <div className="text-[19px] font-semibold tracking-[-0.02em]">{what}</div>
       <p className="mt-2 text-[15px] leading-[1.55] text-white/60">Cette fonction n'est pas activée sur votre compte.</p>
       <Btn className="mt-6 w-full" onClick={close}>Fermer</Btn>
     </div>
-  </ModalSheet>
+  </IosSheet>
 }
 
 /** Page Réception quand l'option n'est pas activée (sans prix ni bouton d'achat). */

@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Check, ChevronRight, CircleCheck, FileText, Link2, Mail, MessageSquareText, Phone, PhoneCall, Repeat2, RotateCcw, ShieldCheck } from "lucide-react"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { useC, type QAi } from "../ui"
 import { dueOf, isLate, isUnpaid, refreshFactures, useFacturesLite, type FactureLite } from "../../lib/facturesLite"
 import { useProfile } from "../../lib/profile"
@@ -134,7 +134,7 @@ export function RelanceSendSheet({ f, onClose }: { f: FactureLite; onClose: () =
     onClose()
   }
   const late = isLate(f)
-  return <ModalSheet label="Relance" onClose={onClose} size="large" className="rounded-t-[22px]">
+  return <IosSheet label="Relance" onClose={onClose} size="large" className="rounded-t-[22px]">
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center justify-between px-4 pt-2"><button type="button" onClick={onClose} className="text-[17px] text-[#000]">Annuler</button><span className="text-[17px] font-semibold">Relance</span><span className="w-[60px]" /></div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
@@ -164,7 +164,7 @@ export function RelanceSendSheet({ f, onClose }: { f: FactureLite; onClose: () =
         <motion.button type="button" whileTap={{ scale: .97 }} onClick={submit} disabled={busy || canal === "appel" || !to} className="flex h-[52px] w-full items-center justify-center rounded-full bg-[#000] text-[17px] font-semibold text-[#fff] disabled:opacity-35">{busy ? "Envoi…" : canal === "appel" ? "Bientôt disponible" : "Envoyer la relance"}</motion.button>
       </div>
     </div>
-  </ModalSheet>
+  </IosSheet>
 }
 
 type RelRow = { id: string; niveau: number; statut: string; canal: string; sent_at: string | null; prepared_at: string | null }
@@ -179,7 +179,7 @@ export function RelanceHistorySheet({ f, onClose, onSend }: { f: FactureLite; on
   const paid = f.statut === "payee"
   if (paid) steps.push({ t: `Paiement reçu · ${eur(Number(f.total_ttc || 0))}`, s: "Réglée", d: frD(f.payee_le), c: BLUE, on: true })
   const sent = (rows || []).filter(r => r.statut === "envoyee").length
-  return <ModalSheet label="Historique de la relance" onClose={onClose} size="large">
+  return <IosSheet label="Historique de la relance" onClose={onClose} size="large">
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center justify-between px-4 pt-2"><button type="button" onClick={onClose} className="text-[17px] text-[#000]">Fermer</button><span className="text-[17px] font-semibold">Historique</span><span className="w-[52px]" /></div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
@@ -196,5 +196,5 @@ export function RelanceHistorySheet({ f, onClose, onSend }: { f: FactureLite; on
       </div>
       {!paid && <div className="shrink-0 px-4 pt-2" style={{ paddingBottom: "var(--sheet-bottom)" }}><motion.button type="button" whileTap={{ scale: .97 }} onClick={onSend} className="flex h-[52px] w-full items-center justify-center rounded-full bg-[#000] text-[17px] font-semibold text-[#fff]">Relancer maintenant</motion.button></div>}
     </div>
-  </ModalSheet>
+  </IosSheet>
 }

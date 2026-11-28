@@ -87,7 +87,7 @@ import { createPortal } from "react-dom"
 import { hapticSuccess } from "../lib/haptics"
 import { lastDocMode } from "../lib/facturesLite"
 import { dueOf, isLate, isUnpaid, refreshFactures, rememberDocMode, unpaidCount, useFacturesLite, factureState, type FactureLite } from "../lib/facturesLite"
-import ModalSheet from "./sheet/ModalSheet"
+import IosSheet from "./nav/IosSheet"
 import { SwipeRow, askConfirm, ConfirmHost } from "./form/SwipeRow"
 import { attachTravel, expandForGrid, expandRecurring, kindColor } from "../lib/agenda"
 import { useAppRole } from "../lib/role"
@@ -1663,11 +1663,11 @@ function Chat() {
   const input = <form onSubmit={e => { e.preventDefault(); send(v) }} className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-white/[.07] pl-4 pr-1.5"><input aria-label="Message" value={v} onChange={e => setV(e.target.value)} placeholder={facMode ? "Une question sur vos factures ou devis…" : "Écrire à l'assistant…"} className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-white/30" /><Mic size={17} strokeWidth={1.5} className="shrink-0 text-white/40" /><button aria-label="Envoyer" disabled={!v.trim() || busy} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-60" style={{ background: c, color: c === "#E6E6E6" ? "#000" : "#fff" }}><ArrowUp size={16} strokeWidth={1.8} /></button></form>
   if (desk) return <motion.aside initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} className="flex w-[380px] shrink-0 flex-col border-l border-white/[.06] bg-[#0B0B0C]">
     <div className="flex h-16 shrink-0 items-center border-b border-white/[.06] px-5">{head}</div>{msgs}<div className="p-5">{input}</div></motion.aside>
-  return <ModalSheet label="Assistant" onClose={() => setChat(false)} z={40} backdrop="bg-black/60" className="h-[560px] border-t border-white/[.08] bg-[#121214] px-5 pt-3" style={{ paddingBottom: 0 }}>
+  return <IosSheet label="Assistant" onClose={() => setChat(false)} z={40} backdrop="bg-black/60" className="h-[560px] border-t border-white/[.08] bg-[#121214] px-5 pt-3" style={{ paddingBottom: 0 }}>
       <div className="flex min-h-0 flex-1 flex-col" data-chat-sheet>
       <div aria-hidden className="h-[5px] shrink-0" /><div className="mt-4 shrink-0">{head}</div>{msgs}
       <div data-chat-input className="shrink-0 pt-3" style={{ paddingBottom: "max(16px, var(--sab))" }}>{input}</div>
-      </div></ModalSheet>
+      </div></IosSheet>
 }
 
 /* ---------------- App ---------------- */

@@ -11,7 +11,7 @@ import { A, Blob } from "../ui"
 import { EASE, Spinner } from "../auth/fields"
 import { api, reloadAccount, useRights, type UpgradeKind } from "../../lib/accountApi"
 import { OFFERS, RECEPTION, TVA, dateFr, eur, yearly, type Interval } from "../../lib/offers"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { billingHidden } from "../../lib/native"
 import { NativeNotIncluded, NativeReceptionOff } from "./NativeAccess"
 
@@ -118,7 +118,7 @@ function Sheet({ kind, close }: { kind: UpgradeKind; close: () => void }) {
   const addLabel = kind === "reception" ? RECEPTION.name : "Passage en Clients"
   const addAmt = p ? (kind === "reception" ? p.added : p.next - p.current) : 0
   const Row = ({ l, v, strong }: { l: ReactNode; v: ReactNode; strong?: boolean }) => <div className={`flex items-baseline justify-between gap-4 ${strong ? "text-[16px] font-semibold" : "text-[14.5px] text-white/70"}`}><span>{l}</span><span className="tabular-nums">{v}</span></div>
-  return <ModalSheet label={TITLE[kind]} onClose={close} desk={wide} z={85} escape={false} dismissible={ph !== "busy"} backdrop="bg-black/70"
+  return <IosSheet label={TITLE[kind]} onClose={close} desk={wide} z={85} escape={false} dismissible={ph !== "busy"} backdrop="bg-black/70"
       className={`border border-white/[.08] bg-[#0E0E10] px-6 pt-6 ${wide ? "pb-6" : "pb-[max(24px,var(--sab))]"}`} deskClass="max-w-[460px] rounded-[28px]">
       <div className="min-h-0 overflow-y-auto overscroll-contain">
       {ph !== "busy" && <button type="button" aria-label="Fermer" onClick={close} className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/[.06] text-white/60 hover:text-white"><X size={16} /></button>}
@@ -151,7 +151,7 @@ function Sheet({ kind, close }: { kind: UpgradeKind; close: () => void }) {
         </motion.div>}
       </AnimatePresence>
       </div>
-  </ModalSheet>
+  </IosSheet>
 }
 
 /** Monté une fois dans l'app : écoute openUpgrade(kind). */

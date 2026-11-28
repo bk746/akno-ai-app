@@ -17,7 +17,7 @@ import { mergeTarifs } from "../../lib/tarifs"
 import { digitsFr, fmtTel } from "../../lib/phone"
 import { markSetupDone, setLockedPage, useSetupFlags } from "../../lib/setup"
 import type { St } from "../../lib/store"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 
 // update58 · Réceptionniste : la première configuration passe par le configurateur complet (mode « premier lancement »)
 const ReceptionnisteStudio = lazy(() => import("../reception/ReceptionnisteStudio"))
@@ -279,7 +279,7 @@ function Wizard({ k, onClose, onDone }: { k: K; onClose: () => void; onDone: () 
   }
   const back = () => { setErrs({}); setAlert(""); setDir(-1); setI(i - 1) }
 
-  return <ModalSheet labelledBy={tid} onClose={onClose} desk={desk} z={50} escape={false} dismissible={!busy} backdrop="bg-black/60"
+  return <IosSheet labelledBy={tid} onClose={onClose} desk={desk} z={50} escape={false} dismissible={!busy} backdrop="bg-black/60"
     className={`border-white/[.08] bg-[#121214] ${desk ? "" : "h-[92dvh] border-t"}`} deskClass="h-[min(680px,88dvh)] max-w-[520px]"><div ref={ref} className="contents">
       <div className={desk ? "px-7 pt-6" : "px-5 pt-2.5"}>
         {!desk && <div aria-hidden className="mb-3 h-[5px]" />}
@@ -310,7 +310,7 @@ function Wizard({ k, onClose, onDone }: { k: K; onClose: () => void; onDone: () 
           </motion.button>
         </div>
       </div>
-  </div></ModalSheet>
+  </div></IosSheet>
 }
 
 /* ---------------- Relances : rythmes et aperçu ---------------- */

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react"
 import { animate, motion, useMotionValue } from "motion/react"
 import { ZoomIn, ZoomOut } from "lucide-react"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { SNAP } from "../../lib/motion"
 
 const MAXZ = 4
@@ -83,7 +83,7 @@ export default function PhotoCropper({ file, onCancel, onDone, z = 90, size = 51
   }
   const reset = () => { animate(x, 0, SNAP); animate(y, 0, SNAP); animate(zm, 1, SNAP) }
 
-  return <ModalSheet label={title} onClose={onCancel} z={z} size="full" handle={false} escape className="bg-black" desk={false}>
+  return <IosSheet label={title} onClose={onCancel} z={z} size="full" handle={false} escape className="bg-black" desk={false}>
     <div className="flex h-full flex-col" style={{ paddingTop: "var(--sat)", paddingBottom: "max(var(--sab), 16px)" }} data-cropper>
       <div className="flex h-14 shrink-0 items-center justify-between px-4" data-sheet-grab>
         <button type="button" onClick={onCancel} className="h-10 px-1 text-[17px] text-white/80 active:opacity-60">Annuler</button>
@@ -107,5 +107,5 @@ export default function PhotoCropper({ file, onCancel, onDone, z = 90, size = 51
       </div>
       <p className="shrink-0 px-6 pb-1 text-center text-[12.5px] text-white/40">Glissez pour placer, pincez ou utilisez le curseur pour zoomer.</p>
     </div>
-  </ModalSheet>
+  </IosSheet>
 }

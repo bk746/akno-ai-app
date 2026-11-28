@@ -6,7 +6,7 @@ import { createPortal } from "react-dom"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { Camera, ChevronRight, Loader2, Phone, Trash2, UserPlus, X } from "lucide-react"
 import { useC } from "../ui"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import PhotoCropper from "../photo/PhotoCropper"
 import { deleteEmploye, empName, inviteEmploye, loadChantiers, saveEmploye, skillsCol, uploadPhoto, useChantiers, type Employe } from "../../lib/chantiers"
 import { METIERS, ROLE_LABEL, frPhone, isMobile, shortName, todayISOsafe, validEmail, type AccessRole } from "../../lib/equipeCalc"
@@ -94,7 +94,7 @@ export function MemberForm({ initial, desk, onClose, onSaved, onDeleted, z = 72 
   const preview: Employe | null = d.photo_path ? { id: initial?.id || "new", first_name: d.first_name || "?", last_name: d.last_name || null, role: null, phone: null, photo_path: d.photo_path } : null
   const title = edit ? "Modifier" : "Nouveau membre"
 
-  return <ModalSheet label={title} onClose={onClose} desk={desk} z={z} size="large" escape={false} className="bg-[#161618]" deskClass="h-[86dvh] max-w-[480px]">
+  return <IosSheet label={title} onClose={onClose} desk={desk} z={z} size="large" escape={false} className="bg-[#161618]" deskClass="h-[86dvh] max-w-[480px]">
       <div className="relative flex h-[56px] shrink-0 items-center justify-center px-4">
         <button type="button" onClick={onClose} className="absolute left-4 text-[16px] text-white/55 active:text-white">Annuler</button>
         <span className="text-[17px] font-semibold">{title}</span>
@@ -145,7 +145,7 @@ export function MemberForm({ initial, desk, onClose, onSaved, onDeleted, z = 72 
           <button type="button" onClick={() => setConfirmDel(false)} className="mt-2 h-14 w-full rounded-[16px] bg-[#2A2A2D] text-[18px] font-semibold text-[#7EA6FF]">Annuler</button>
         </motion.div></motion.div>}</AnimatePresence>
     <AnimatePresence>{crop && <PhotoCropper key="crop" file={crop} z={z + 10} onCancel={() => setCrop(null)} onDone={f => void upload(f)} />}</AnimatePresence>
-  </ModalSheet>
+  </IosSheet>
 }
 
 /** Liste compacte (formulaire chantier → « Gérer l'équipe ») ; ajout / modification via MemberForm. */
@@ -157,7 +157,7 @@ export default function EquipeSheet({ close, desk, z = 70 }: { close: () => void
     addEventListener("keydown", f, true); return () => removeEventListener("keydown", f, true)
   }, [form, close])
   return <>
-    <ModalSheet label="Équipe" onClose={close} desk={!!desk} z={z} size="large" escape={false} className="bg-[#0B0B0C] text-white" deskClass="h-[82dvh] max-w-[520px]">
+    <IosSheet label="Équipe" onClose={close} desk={!!desk} z={z} size="large" escape={false} className="bg-[#0B0B0C] text-white" deskClass="h-[82dvh] max-w-[520px]">
       <div className="flex h-14 shrink-0 items-center justify-between px-4"><span className="w-16" /><span className="text-[17px] font-semibold">Équipe</span><button type="button" onClick={close} className="flex w-16 justify-end text-[16px] font-semibold text-[#7EA6FF]">OK</button></div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-10 pt-2">
         {st.missing ? <div className="rounded-[18px] bg-[#FFB340]/[.09] px-4 py-4 text-[14px] leading-5 text-white/80">Appliquez la migration <b>20261121_11_update64_chantiers_equipe.sql</b> (voir LISEZMOI update64).</div> : <Group>
@@ -171,7 +171,7 @@ export default function EquipeSheet({ close, desk, z = 70 }: { close: () => void
         </Group>}
       </div>
       <button type="button" aria-label="Fermer" onClick={close} className="sr-only"><X /></button>
-    </ModalSheet>
+    </IosSheet>
     <AnimatePresence>{form && <MemberForm key="mf" initial={form.e} desk={!!desk} z={z + 5} onClose={() => setForm(null)} />}</AnimatePresence>
   </>
 }

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { POP } from "../../lib/motion"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { Check, ChevronDown, ChevronRight, MapPin, Search, UserPlus, X } from "lucide-react"
 
 export const ACC = "#2F6BFF", ACC_T = "#7EA6FF"
@@ -135,7 +135,7 @@ export function ContactSheet({ open, clients, current, onPick, onClose, desk }: 
     <span className="w-[92px] shrink-0 text-[16px]">{label}</span>
     <input value={nf?.[k] || ""} onChange={e => { const v = e.target.value; setNf(x => x ? { ...x, [k]: v } : x); setErr("") }} className={ival} {...props} />
   </label>
-  return <AnimatePresence>{open && <ModalSheet key="cs" label={nf ? "Nouveau client" : "Choisir un client"} onClose={onClose} desk={desk} z={60} escape={false} onEntered={() => { if (desk) inRef.current?.focus({ preventScroll: true }) }}
+  return <AnimatePresence>{open && <IosSheet key="cs" label={nf ? "Nouveau client" : "Choisir un client"} onClose={onClose} desk={desk} z={60} escape={false} onEntered={() => { if (desk) inRef.current?.focus({ preventScroll: true }) }}
       className={`bg-[#1C1C1E] ${desk ? "" : "sheet-h86 pt-2"}`} deskClass="max-h-[72dvh] max-w-[460px] rounded-[22px]" style={desk ? undefined : { paddingBottom: "var(--sab)" }}>
       {nf ? <div data-new-client className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
@@ -188,7 +188,7 @@ export function ContactSheet({ open, clients, current, onPick, onClose, desk }: 
             </button>)}
           </div></SuggestPop>}
       </div></>}
-  </ModalSheet>}</AnimatePresence>
+  </IosSheet>}</AnimatePresence>
 }
 
 /** Pilule discrète (brouillon à reprendre…), refermable. */

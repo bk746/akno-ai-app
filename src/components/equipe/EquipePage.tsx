@@ -13,7 +13,7 @@ import { Bar, EmpAvatar } from "../chantiers/parts"
 import { inviteEmploye, loadChantiers, requestOpenChantier, setAccess, useChantiers, type Chantier, type Employe } from "../../lib/chantiers"
 import { STATUS_COLOR, progressPct, rangeLabel, todayISO, untilLabel } from "../../lib/chantierCalc"
 import { ROLE_LABEL, cityOf, entryDate, frPhone, groupTeam, initialsOf, invitedAgo, longDate, memberToday, rowSite, shortName, sinceLabel, weekPlan, weekRange, type AccessRole, type Today } from "../../lib/equipeCalc"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import EquipeM from "./EquipeM"
 
 const NAV = "var(--page-bottom)"
@@ -179,9 +179,9 @@ const InfoRow = ({ l, v, href }: { l: string; v: string; href?: string }) => { c
 function AccessSheet({ open, value, name, onPick, onClose }: { open: boolean; value: AccessRole | null; name: string; onPick: (r: AccessRole | null) => void; onClose: () => void }) {
   useEffect(() => { if (!open) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose() } }; addEventListener("keydown", f, true); return () => removeEventListener("keydown", f, true) }, [open, onClose])
   const opts: [AccessRole | null, string, string][] = [["ouvrier", "Ouvrier", "Voit ses chantiers et son planning"], ["chef", "Chef d'équipe", "Gère les chantiers de son équipe"], ["admin", "Admin", "Accès complet, comme vous"], [null, "Aucun accès", "Pas de compte dans l'app"]]
-  return <AnimatePresence>{open && <ModalSheet key="acc" label="Accès à l'app" onClose={onClose} z={70} escape={false} className="max-w-[520px] bg-[#1C1C1E] px-4 pt-4" style={{ paddingBottom: "max(calc(var(--sab) + 8px), 18px)" }}>
+  return <AnimatePresence>{open && <IosSheet key="acc" label="Accès à l'app" onClose={onClose} z={70} escape={false} className="max-w-[520px] bg-[#1C1C1E] px-4 pt-4" style={{ paddingBottom: "max(calc(var(--sab) + 8px), 18px)" }}>
       <div className="py-3.5 text-center"><div className="text-[17px] font-semibold">Accès à l'app</div><div className="mt-0.5 text-[13px] text-white/45">{name} · une invitation SMS part si l'accès est nouveau</div></div>
       <div className={`${card} overflow-hidden`}>{opts.map(([r, l, s]) => <button key={l} type="button" role="menuitemradio" aria-checked={value === r} onClick={() => onPick(r)} className="eq-sep flex w-full items-center gap-3 px-4 py-3 text-left active:bg-white/[.05]">
         <span className="min-w-0 flex-1"><span className={`block text-[16.5px] ${r ? "" : "text-[#FF6B6B]"}`}>{l}</span><span className="block text-[13px] text-white/45">{s}</span></span>{value === r && <Check size={19} className="text-[#30D158]" />}</button>)}</div>
-  </ModalSheet>}</AnimatePresence>
+  </IosSheet>}</AnimatePresence>
 }

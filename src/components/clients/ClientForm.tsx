@@ -6,7 +6,7 @@ import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { ChevronRight, Loader2, MapPin, Trash2, UserRound } from "lucide-react"
 import { useC } from "../ui"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { Field, Group, inp } from "../chantiers/EquipeSheet"
 import { deleteClient, displayName, saveClient, useClients, type ClientInput, type NewClientSeed } from "../../lib/clients"
 import { ORIGINS, boldMatch, ficheKey, fromPicker, frPhone, parseVcf, phoneKey, sirenOf, validEmail, type Client, type Kind, type Picked } from "../../lib/clientsCalc"
@@ -108,7 +108,7 @@ export function ClientForm({ initial, seed, directory, desk, onClose, onSaved, o
   const del = async () => { if (!initial) return; setBusy("del"); const e = await deleteClient(initial.key); setBusy(""); if (e) { toast(e); return } toast(`${initial.name} supprimé`); setConfirmDel(false); onDeleted?.(initial.key); onClose() }
   const title = edit ? "Modifier" : "Nouveau client"
 
-  return <ModalSheet label={title} onClose={onClose} desk={desk} z={z} size="large" escape={false} className="bg-[#161618]" deskClass="h-[86dvh] max-w-[480px]">
+  return <IosSheet label={title} onClose={onClose} desk={desk} z={z} size="large" escape={false} className="bg-[#161618]" deskClass="h-[86dvh] max-w-[480px]">
       <div className="relative flex h-[56px] shrink-0 items-center justify-center px-4">
         <button type="button" onClick={onClose} className="absolute left-4 text-[16px] text-white/55 active:text-white">Annuler</button>
         <span className="text-[17px] font-semibold">{title}</span>
@@ -166,5 +166,5 @@ export function ClientForm({ initial, seed, directory, desk, onClose, onSaved, o
             <button type="button" disabled={!!busy} onClick={() => void del()} className="h-14 w-full border-t border-white/[.08] text-[18px] font-semibold text-[#FF453A] active:bg-white/[.05]">{busy === "del" ? "Suppression…" : `Supprimer ${initial.name}`}</button></div>
           <button type="button" onClick={() => setConfirmDel(false)} className="mt-2 h-14 w-full rounded-[16px] bg-[#2A2A2D] text-[18px] font-semibold text-[#7EA6FF]">Annuler</button>
         </motion.div></motion.div>}</AnimatePresence>
-  </ModalSheet>
+  </IosSheet>
 }

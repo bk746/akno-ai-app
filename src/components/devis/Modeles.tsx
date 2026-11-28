@@ -7,7 +7,7 @@ import { X, LayoutTemplate, Plus, Pencil, Trash2, RefreshCw, Loader2 } from "luc
 import { supabase } from "../../lib/supabase"
 import { fmtE, type StoredLine } from "../../lib/devisCalc"
 import { TEAL, field } from "./fields"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 
 export type Modele = { id: string; nom: string; objet: string | null; lignes: StoredLine[]; updated_at: string }
 const htOf = (ls: StoredLine[]) => ls.filter(x => x && x.k !== "sec" && x.k !== "meta").reduce((a, x) => a + Number(x.q) * Number(x.pu), 0)
@@ -85,5 +85,5 @@ export default function Modeles({ desk, current, onApply, onClose }: { desk: boo
       </div>
     </div>
   </div>
-  return <ModalSheet label="Modèles de devis" onClose={onClose} desk={desk} z={80} backdrop="bg-black/60" className={`bg-[#0F0F11] ${desk ? "" : "border-t border-white/[.08] pb-[var(--sab)]"}`} deskClass="max-w-[560px]"><div className="min-h-0 overflow-y-auto overscroll-contain pt-1">{panel}</div></ModalSheet>
+  return <IosSheet label="Modèles de devis" onClose={onClose} desk={desk} z={80} backdrop="bg-black/60" className={`bg-[#0F0F11] ${desk ? "" : "border-t border-white/[.08] pb-[var(--sab)]"}`} deskClass="max-w-[560px]"><div className="min-h-0 overflow-y-auto overscroll-contain pt-1">{panel}</div></IosSheet>
 }

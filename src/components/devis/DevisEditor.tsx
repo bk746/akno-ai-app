@@ -21,7 +21,7 @@ import { PrestaForm, PrestaPicker, tauxDef } from "./Prestations"
 import Modeles, { type Modele } from "./Modeles"
 import { ClientRow, ContactSheet, DisclosureRow, IGroup, IRow, IToggleRow, Pill, Reveal, SuggestPop, ival } from "../form/grouped"
 import { createPortal } from "react-dom"
-import ModalSheet from "../sheet/ModalSheet"
+import IosSheet from "../nav/IosSheet"
 import { askConfirm } from "../form/SwipeRow"
 
 export type EditorReq = { initial?: Devis; prefill?: { client?: string; objet?: string; amount?: number; phone?: string; addr?: string; email?: string; parentId?: string } }
@@ -494,7 +494,7 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
   // update67 · ordinateur : plein écran (fondu) ; mobile : grande feuille iOS (poignée, glisser vers le bas = fermer, avec la même garde « non enregistré »)
   return desk
     ? <motion.div className="fixed inset-0 z-[45] flex flex-col bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }} role="dialog" aria-modal="true" aria-label={label}>{body}</motion.div>
-    : <ModalSheet label={label} onClose={() => void close()} z={45} size="large" escape={false} className="bg-[#F2F2F7]">{mBody}{dlgs}</ModalSheet>
+    : <IosSheet label={label} onClose={() => void close()} z={45} size="large" escape={false} className="bg-[#F2F2F7]">{mBody}{dlgs}</IosSheet>
 }
 
 /** update73 · titre d'étape numéroté (1. Client, 2. Chantier, 3. Prestations, 4. Total) */
