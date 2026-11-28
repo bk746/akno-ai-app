@@ -181,8 +181,8 @@ export function DraggableSheet({
     <motion.div
       ref={sheetRef}
       data-ios-sheet
-      className="ak-sheet akno-light absolute inset-x-0 z-20 flex max-h-[100dvh] flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
-      style={{ top: snap?.top ?? "42%", bottom: 0, minHeight: "100dvh", y, touchAction: "pan-y" }}
+      className="ak-sheet akno-light absolute inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
+      style={{ top: snap?.top ?? "42%", bottom: 0, y, touchAction: "pan-y" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}

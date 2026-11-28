@@ -161,10 +161,9 @@
     @apply font-sans;
     }
 }
-html{background:#000;color-scheme:dark}
-body{background:#000;color:#fff;font-family:'Geist Variable',sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
-/* update76 · le fond couvre l'encoche / la barre d'état (PWA + Capacitor). Les en-têtes gardent padding-top: var(--sat). */
-html,body,#root{height:100%;background:#000}
+html{color-scheme:dark}
+body{margin:0;color:#fff;font-family:'Geist Variable',sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
+html,body,#root{height:100%;margin:0;background:transparent}
 html,body{overflow:hidden;overscroll-behavior:none}
 #root{isolation:isolate;overflow:hidden;display:flex;flex-direction:column}
 .text-balance{text-wrap:balance}
@@ -216,7 +215,7 @@ label:focus-within input:focus-visible { outline: none; }
    --nav-h / --nav-gap : barre flottante (hauteur, écart au bas = au-dessus du home indicator)
    --page-bottom : réserve en bas de CHAQUE zone qui défile sous la barre (barre + écart + marge de lecture)
    --sheet-bottom : bas des feuilles (pied de page, zone de saisie) au-dessus du home indicator */
-:root{--nav-h:56px;--nav-gap:max(calc(var(--sab) - 10px),12px);--page-bottom:calc(var(--nav-h) + var(--nav-gap) + 28px);--sheet-bottom:max(var(--sab),16px)}
+:root{--nav-h:56px;--nav-gap:calc(env(safe-area-inset-bottom,0px) + 8px);--page-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 16px);--sheet-bottom:max(var(--sab),16px)}
 .pb-page{padding-bottom:var(--page-bottom)!important}
 .pb-sheet{padding-bottom:var(--sheet-bottom)!important}
 /* champ focalisé ou ancre : jamais caché sous la barre flottante */
