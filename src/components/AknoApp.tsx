@@ -228,7 +228,7 @@ function DuoPanes({ active, panes, className }: { active: string; panes: [string
         <div className={className}>{node}</div></motion.div> })}
   </div>
 }
-function Shell({ k, lead, label, fig, sub, actions, children, mid, bodyKey, alt, alts, title, mcaps, noHero, sheetTop }: { mcaps?: CapsBtn[]; noHero?: boolean; sheetTop?: number; title?: string; k?: K; lead?: any; label?: any; fig: any; sub: any; actions: QAi[]; children: any; mid?: ReactNode; bodyKey?: string; alt?: { key: string; actions: QAi[]; children: ReactNode }; alts?: { key: string; actions: QAi[]; children: ReactNode }[] }) {
+function Shell({ k, lead, label, fig, sub, actions, children, mid, bodyKey, alt, alts, title, mcaps, noHero, sheetTop, midBelowHero, heroPt }: { mcaps?: CapsBtn[]; noHero?: boolean; sheetTop?: number; midBelowHero?: boolean; heroPt?: number; title?: string; k?: K; lead?: any; label?: any; fig: any; sub: any; actions: QAi[]; children: any; mid?: ReactNode; bodyKey?: string; alt?: { key: string; actions: QAi[]; children: ReactNode }; alts?: { key: string; actions: QAi[]; children: ReactNode }[] }) {
   const { desk, s, setChat, go, page } = useC(), on = k ? s.settings.agents[k] : true, rr = useRights()
   // update63 · contenu interchangeable (Devis | Factures) : fondu + glissement, le haut de page (bot) ne bouge pas
   const prevKey = useRef(bodyKey), dir = useRef(1)
@@ -250,11 +250,18 @@ function Shell({ k, lead, label, fig, sub, actions, children, mid, bodyKey, alt,
   const isSet = !k && page === "set", back = () => go(rr.reception || !rr.ready ? "rec" : "ag")
   const caps: CapsBtn[] = mcaps ? mcaps : isSet ? [{ I: X, label: "Terminé", text: "Terminé", on: back }] : [...(plus ? [{ I: Plus, label: plus.label || plus.l, on: plus.on, dis: plus.dis }] : []), ...(k && secB[k] ? [secB[k]!] : []), { I: MoreHorizontal, label: "Réglages", on: () => go("set") }]
   // passe 2 : plus de rangée de pastilles sous le haut de page (absente des maquettes) ; les actions sont dans la capsule, les Réglages via « … »
-  const heroBot = <button type="button" aria-label="Ouvrir l'assistant" onClick={() => setChat(true)} className="flex h-24 w-24 items-center justify-center select-none transition-transform duration-150 active:scale-95 [-webkit-tap-highlight-color:transparent]">{lead || <motion.div animate={{ y: [0, -3, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }} className="drop-shadow-[0_8px_16px_rgba(0,0,0,.45)]"><Blob c="#E6E6E6" s={96} /></motion.div>}</button>
-  const hero = noHero ? undefined : <>{heroBot}{lab && <div className={`${mid ? "mt-2.5" : "mt-3.5"} flex items-center gap-1.5 text-[13px] leading-4 text-[#A1A1A6] [&>span:first-child]:h-[7px] [&>span:first-child]:w-[7px]`}>{lab}</div>}<div className={`${mid ? "mt-1.5" : "mt-3.5"} flex items-baseline justify-center text-[64px] font-semibold leading-[64px] tracking-[-0.03em] tabular-nums text-white`}>{fig}</div><div className={`mt-1.5 ${mid ? "text-[17px]" : "text-[19px]"} leading-6 text-[rgba(235,235,245,.72)]`}>{sub}</div></>
+  const heroBot = <button type="button" aria-label="Ouvrir l'assistant" onClick={() => setChat(true)} className="flex h-[104px] w-[104px] shrink-0 items-center justify-center select-none transition-transform duration-150 active:scale-95 [-webkit-tap-highlight-color:transparent]">{lead || <motion.div animate={{ y: [0, -3, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }} className="drop-shadow-[0_8px_16px_rgba(0,0,0,.45)]"><Blob c="#E6E6E6" s={96} /></motion.div>}</button>
+  const hero = noHero ? (midBelowHero && mid ? <div className="w-full px-5 pb-2 pt-1">{mid}</div> : undefined) : <>
+    {heroBot}
+    {lab && <div className={`${midBelowHero ? "mt-6" : mid ? "mt-2.5" : "mt-3.5"} flex items-center justify-center gap-1.5 text-[13px] leading-4 text-[#A1A1A6] [&>span:first-child]:h-[7px] [&>span:first-child]:w-[7px]`}>{lab}</div>}
+    <div className={`${midBelowHero ? "mt-2" : mid ? "mt-1.5" : "mt-3.5"} flex items-baseline justify-center text-[64px] font-semibold leading-[64px] tracking-[-0.03em] tabular-nums text-white`}>{fig}</div>
+    <div className={`mt-1.5 ${midBelowHero ? "text-[19px]" : mid ? "text-[17px]" : "text-[19px]"} leading-6 text-[rgba(235,235,245,.72)]`}>{sub}</div>
+    {midBelowHero && mid && <div className="mt-5 w-full self-stretch">{mid}</div>}
+  </>
   const ttl = title || (k === "dev" ? "Facturation" : k === "rel" ? "Relances" : k ? A[k].tab : "")
   const backBtn = k === "rel" ? <button type="button" aria-label="Retour" onClick={() => go(lastDocMode())} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center text-white"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.14]"><ChevronLeft size={22} strokeWidth={2} /></span></button> : undefined
-  return <IosPage title={ttl || (isSet ? "Réglages" : "")} caps={caps} mid={mid} hero={hero} lead={backBtn} sheetTop={sheetTop}>
+  const sheetGap = sheetTop ?? (midBelowHero ? 52 : mid ? 52 : undefined)
+  return <IosPage title={ttl || (isSet ? "Réglages" : "")} caps={caps} mid={midBelowHero ? undefined : mid} hero={hero} lead={backBtn} sheetTop={sheetGap} heroPt={heroPt ?? (midBelowHero ? 24 : undefined)}>
     {bodyKey === undefined ? children : swap((_a, c) => <div className="flex flex-col">{c}</div>, "")}
   </IosPage>
 }
@@ -581,7 +588,7 @@ function AgM() {
     : v === "m" ? <AgMonth cur={cur} evs={evs} onEv={onEv} onPick={g.setCur} onMove={n => g.setCur(x => addMonth(x, n))} pill={pill} />
     : <AgTeam cur={cur} evs={all} emps={g.sel ? g.emps.filter(e => g.sel!.includes(e.id)) : g.emps} onEv={onEv} />
   return <>
-    <Shell k="ag" noHero={v !== "j"} label={`Semaine du ${a.getDate()}${a.getMonth() !== b.getMonth() ? ` ${MONTHS[a.getMonth()]}` : ""} au ${b.getDate()} ${MONTHS[b.getMonth()]}`} fig={wkN} sub={`rendez-vous cette semaine`}
+    <Shell k="ag" midBelowHero heroPt={24} noHero={v !== "j"} label={`Semaine du ${a.getDate()}${a.getMonth() !== b.getMonth() ? ` ${MONTHS[a.getMonth()]}` : ""} au ${b.getDate()} ${MONTHS[b.getMonth()]}`} fig={wkN} sub={`rendez-vous cette semaine`}
       mcaps={[{ I: Plus, label: "Nouveau rendez-vous", on: () => modal({ kind: "rdv", data: { date: cur } }) }, { I: RotateCcw, label: "Aujourd'hui", on: () => g.setCur(TODAY) }, { I: MoreHorizontal, label: "Réglages", on: () => go("set") }]}
       mid={<Segmented label="Vue de l'agenda" layoutId="ag-seg" value={v} onPick={g.setV} items={[["j", "Jour"], ["s", "Semaine"], ["m", "Mois"], ["e", "Équipe"]]} />} actions={[]}>
       <div data-ag-view={v}>{body}</div>
