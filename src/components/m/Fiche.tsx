@@ -79,7 +79,7 @@ export function FicheShell({ name, sub, status, avatar, acts, tab, onTab, onBack
   </div>
   return <div className="flex min-h-0 flex-1 flex-col bg-[#F2F2F7]">
     <PushScroll dark={false} at={260} title={name} noFoot left={<TextBack on={onBack} />} right={onEdit ? <TextAction on={onEdit} label={editLabel}>{editLabel}</TextAction> : undefined} head={head}>
-      <div className="mt-5 px-5" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>{children}</div>
+      <div className="mt-2 px-5" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>{children}</div>
     </PushScroll>
   </div>
 }

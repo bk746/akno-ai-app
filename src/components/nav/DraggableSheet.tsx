@@ -7,6 +7,7 @@ import { IosScroll } from "./IosScroll"
 export const SHEET_OVERLAP = 40
 const SNAP_VY = 520
 const SNAP_EASE = "cubic-bezier(0.32, 0.72, 0, 1)"
+const TAP_SLOP = 8
 
 type Snap = { top: number; expandY: number }
 
@@ -14,8 +15,8 @@ type TouchDrag = {
   on: boolean
   engaged: boolean
   startY: number
+  startX: number
   startTy: number
-  scrollTop: number
   lastY: number
   lastT: number
   vy: number
@@ -49,7 +50,7 @@ export function DraggableSheet({
   const snapRef = useRef<Snap | null>(null)
   const sheetTy = useRef(0)
   const expandedRef = useRef(!!reduce)
-  const touchDrag = useRef<TouchDrag>({ on: false, engaged: false, startY: 0, startTy: 0, scrollTop: 0, lastY: 0, lastT: 0, vy: 0 })
+  const touchDrag = useRef<TouchDrag>({ on: false, engaged: false, startY: 0, startX: 0, startTy: 0, lastY: 0, lastT: 0, vy: 0 })
   const ptrDrag = useRef({ id: -1, startY: 0, startTy: 0, moved: false, lastY: 0, lastT: 0, vy: 0 })
 
   snapRef.current = snap
@@ -133,12 +134,19 @@ export function DraggableSheet({
   }, [snap, reduce])
 
   useEffect(() => {
+    const sheet = sheetRef.current
     const sc = scrollRef.current
-    if (!sc || reduce) return
+    if (!sheet || !sc || reduce) return
     let raf = 0
     const moveSheet = (ty: number) => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => applyTy(ty))
+    }
+
+    const shouldDrag = (scrollTop: number, dy: number) => {
+      const up = isSheetUp()
+      if (!up) return true
+      return scrollTop <= 0 && dy > 0
     }
 
     const onStart = (e: TouchEvent) => {
@@ -148,8 +156,8 @@ export function DraggableSheet({
         on: true,
         engaged: false,
         startY: t.clientY,
+        startX: t.clientX,
         startTy: sheetTy.current,
-        scrollTop: sc.scrollTop,
         lastY: t.clientY,
         lastT: performance.now(),
         vy: 0,
@@ -161,16 +169,22 @@ export function DraggableSheet({
       if (!st.on || !snapRef.current || e.touches.length !== 1) return
       const t = e.touches[0]
       const dy = t.clientY - st.startY
+      const dx = t.clientX - st.startX
       const now = performance.now()
       const dt = Math.max(now - st.lastT, 1)
       st.vy = ((t.clientY - st.lastY) / dt) * 1000
       st.lastY = t.clientY
       st.lastT = now
 
-      const up = isSheetUp()
-      if ((up && st.scrollTop <= 0 && dy > 0) || !up) {
-        e.preventDefault()
+      const scrollTop = sc.scrollTop
+      if (!st.engaged) {
+        if (Math.abs(dy) < TAP_SLOP && Math.abs(dx) < TAP_SLOP) return
+        if (!shouldDrag(scrollTop, dy)) return
         st.engaged = true
+      }
+
+      if (st.engaged) {
+        if (e.cancelable) e.preventDefault()
         moveSheet(st.startTy + (t.clientY - st.startY))
       }
     }
@@ -180,18 +194,19 @@ export function DraggableSheet({
       if (!st.on) return
       st.on = false
       if (st.engaged) snapEnd(st.vy)
+      st.engaged = false
     }
 
-    sc.addEventListener("touchstart", onStart, { passive: true })
-    sc.addEventListener("touchmove", onMove, { passive: false })
-    sc.addEventListener("touchend", onEnd)
-    sc.addEventListener("touchcancel", onEnd)
+    sheet.addEventListener("touchstart", onStart, { passive: true })
+    sheet.addEventListener("touchmove", onMove, { passive: false })
+    sheet.addEventListener("touchend", onEnd)
+    sheet.addEventListener("touchcancel", onEnd)
     return () => {
       cancelAnimationFrame(raf)
-      sc.removeEventListener("touchstart", onStart)
-      sc.removeEventListener("touchmove", onMove)
-      sc.removeEventListener("touchend", onEnd)
-      sc.removeEventListener("touchcancel", onEnd)
+      sheet.removeEventListener("touchstart", onStart)
+      sheet.removeEventListener("touchmove", onMove)
+      sheet.removeEventListener("touchend", onEnd)
+      sheet.removeEventListener("touchcancel", onEnd)
     }
   }, [scrollRef, reduce])
 
@@ -225,7 +240,7 @@ export function DraggableSheet({
     s.lastY = e.clientY
     s.lastT = now
     if (!s.moved) {
-      if (Math.abs(dy) < 8) return
+      if (Math.abs(dy) < TAP_SLOP) return
       s.moved = true
       try { sheetRef.current?.setPointerCapture(e.pointerId) } catch { /* */ }
     }
@@ -251,18 +266,18 @@ export function DraggableSheet({
       ref={sheetRef}
       data-ios-sheet
       className="ak-sheet akno-light ios-drag-sheet fixed inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
-      style={{ top: snap?.top ?? "42%", bottom: 0, touchAction: "pan-y" }}
+      style={{ top: snap?.top, bottom: 0, touchAction: "pan-y" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPtr}
       onPointerCancel={endPtr}
     >
-      <div aria-hidden data-sheet-grab className="ak-grab shrink-0 touch-none" />
-      {chips && <div data-ios-chips className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-5 pb-2 touch-none">{chips}</div>}
+      <div aria-hidden data-sheet-grab className="ak-grab shrink-0" />
+      {chips && <div data-ios-chips className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-5 pb-2">{chips}</div>}
       <IosScroll
         ref={scrollRef}
         page
-        className="ios-drag-sheet-scroll"
+        className="ios-drag-sheet-scroll min-h-0 flex-1"
         style={{
           overflowY: "hidden",
           paddingBottom: "var(--page-bottom)",

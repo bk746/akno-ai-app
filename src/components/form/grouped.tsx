@@ -9,7 +9,7 @@ import { POP } from "../../lib/motion"
 import IosSheet from "../nav/IosSheet"
 import { Check, ChevronDown, ChevronRight, MapPin, Search, UserPlus, X } from "lucide-react"
 
-export const ACC = "#2F6BFF", ACC_T = "#7EA6FF"
+export const ACC = "#0A84FF", ACC_T = "#0A84FF"
 export const IOS_GREEN = "#34C759"
 const SPRING = { type: "spring" as const, stiffness: 520, damping: 40, mass: .8 }
 

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom"
 import { animate, motion, useIsPresent, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
+import { resetKeyboardLayout } from "../../lib/useKeyboard"
 import { FADE, SHEET_IOS, SNAP } from "../../lib/motion"
 import { IosScroll } from "./IosScroll"
 
@@ -68,7 +69,11 @@ const unlock = () => {
   if (--lockN !== 0) return
   const b = document.body.style
   b.overflow = saved[0]; document.documentElement.style.overflow = saved[1]
-  if (pinned) { b.position = saved[2]; b.top = saved[3]; b.left = saved[4]; b.right = saved[5]; b.width = saved[6]; if (lockY) window.scrollTo(0, lockY) }
+  if (pinned) {
+    b.position = saved[2]; b.top = saved[3]; b.left = saved[4]; b.right = saved[5]; b.width = saved[6]
+    window.scrollTo(0, 0)
+  }
+  resetKeyboardLayout()
 }
 let seq = 0
 const NO_DRAG = "input[type=range],[data-no-sheet-drag],.leaflet-container"
@@ -185,16 +190,16 @@ export default function IosSheet({ label, labelledBy, onClose, children, header,
 
   const sab = "max(14px, env(safe-area-inset-bottom, var(--sab, 0px)))"
   const scrollPad = !desk && !footer ? `max(28px, ${sab})` : undefined
-  const body = framed ? <>
+  const body = framed ? <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
     {!desk && <div aria-hidden className="mb-2 h-[5px] shrink-0" />}
     {header && <div className="shrink-0">{header}</div>}
-    <IosScroll ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} data-sheet-scroll className={bodyClassName}
+    <IosScroll ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} data-sheet-scroll className={`min-h-0 flex-1 ${bodyClassName}`}
       style={scrollPad ? { paddingBottom: scrollPad, scrollPaddingBottom: scrollPad } : undefined}>
       {children}
     </IosScroll>
-    {footer && <div data-sheet-footer className={`shrink-0 border-t border-white/[.07] bg-inherit ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`}
+    {footer && <div data-sheet-footer className={`kb-hide shrink-0 border-t border-white/[.07] bg-inherit ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`}
       style={{ paddingBottom: desk ? undefined : sab, background: "inherit" }}>{footer}</div>}
-  </> : children
+  </div> : children
 
   const node = <div data-sheet-root className={`fixed inset-0 flex ${desk ? (deskAlign === "top" ? "items-start justify-center pt-[12vh]" : "items-center justify-center p-6") : "items-end justify-center"}`} style={{ zIndex: z }}>
     <motion.div aria-hidden data-sheet-backdrop className="absolute inset-0"
@@ -214,7 +219,7 @@ export default function IosSheet({ label, labelledBy, onClose, children, header,
           if (entered.current || (!reduce && y.get() > 2)) return
           entered.current = true; onEntered?.()
         }}
-        className={`pointer-events-auto relative flex w-full flex-col overflow-hidden text-white outline-none ${/\bak-dark\b/.test(className) ? "" : "akno-light ak-modal ak-on-grey "}${desk ? `max-h-[88dvh] rounded-[24px] border border-white/[.08] shadow-[0_40px_80px_-20px_rgba(0,0,0,.95)] ${deskClass}` : `max-w-[640px] ${size === "full" ? "" : "rounded-t-[22px] shadow-[0_-24px_60px_-18px_rgba(0,0,0,.9)]"}`} ${className}`}>
+        className={`pointer-events-auto relative flex w-full min-h-0 flex-col overflow-hidden text-white outline-none ${/\bak-dark\b/.test(className) ? "" : "akno-light ak-modal ak-on-grey "}${desk ? `max-h-[88dvh] rounded-[24px] border border-white/[.08] shadow-[0_40px_80px_-20px_rgba(0,0,0,.95)] ${deskClass}` : `max-h-[calc(100%-var(--sat,0px)-10px)] max-w-[640px] ${size === "full" ? "" : "rounded-t-[22px] shadow-[0_-24px_60px_-18px_rgba(0,0,0,.9)]"}`} ${className}`}>
         {!desk && handle && <div aria-hidden data-sheet-grab className="pointer-events-none absolute left-1/2 top-[6px] z-30 h-[5px] w-9 -translate-x-1/2 rounded-full bg-[rgba(60,60,67,.28)]" />}
         {body}
       </motion.div>

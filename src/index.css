@@ -461,7 +461,7 @@ button, a, [role="button"], [role="tab"], [data-press], [data-hit], [data-qa], [
 /* Feuilles modales : fond gris groupé iOS, cartes blanches */
 .akno-light.ak-modal{background:var(--ak-grouped)!important}
 /* primitives (ui.tsx) : couleurs pilotées par variables pour suivre le thème de la portée */
-:root{--st-danger:#FF5F57;--st-muted:rgba(255,255,255,.45);--st-accent:#2F6BFF;--tg-on:#2F7BFF;--tg-off:rgba(255,255,255,.14);--btn-bg:#fff;--btn-fg:#000;--tbtn-bg:#fff;--tbtn-fg:#111;--tbtn-soft:rgba(255,255,255,.09);--tbtn-fg-soft:#fff;--chart-bar:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));--chart-bar-sh:inset 0 1px 0 rgba(255,255,255,.08)}
+:root{--st-danger:#FF5F57;--st-muted:rgba(255,255,255,.45);--st-accent:#0A84FF;--tg-on:#0A84FF;--tg-off:rgba(255,255,255,.14);--btn-bg:#fff;--btn-fg:#000;--tbtn-bg:#fff;--tbtn-fg:#111;--tbtn-soft:rgba(255,255,255,.09);--tbtn-fg-soft:#fff;--chart-bar:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));--chart-bar-sh:inset 0 1px 0 rgba(255,255,255,.08)}
 .akno-light{--st-danger:var(--ak-red);--st-muted:var(--ak-grey);--st-accent:var(--ak-blue);--tg-on:#000;--tg-off:rgba(120,120,128,.16);--btn-bg:#000;--btn-fg:#fff;--tbtn-bg:var(--ak-fill);--tbtn-fg:#1C1C1E;--tbtn-soft:var(--ak-fill);--tbtn-fg-soft:#1C1C1E;--chart-bar:#E5E5EA;--chart-bar-sh:none;--chart-sel:#000;--chart-sel-sh:none}
 .akno-light [data-av]{background:linear-gradient(180deg,#A2A2A7,#7C7C81)!important;color:#fff!important;font-size:15px}
 .akno-light [data-urgent-dot]{background:var(--ak-red)!important}

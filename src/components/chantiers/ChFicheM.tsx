@@ -19,8 +19,9 @@ const dLong = (d?: string | null) => d ? new Date(d + "T12:00:00").toLocaleDateS
 const whenL = (iso: string) => { if (!iso) return ""; const d = new Date(iso), t = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), days = Math.floor((Date.now() - d.getTime()) / 864e5); return days < 1 && d.getDate() === new Date().getDate() ? `Aujourd’hui, ${t}` : `${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }).replace(/^./, x => x.toUpperCase())}, ${t}` }
 const ago = (iso: string) => { const n = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)); return n === 0 ? "aujourd’hui" : n === 1 ? "hier" : `il y a ${n} jours` }
 
-function Act({ I, l, href, on, primary, dis }: { I: any; l: string; href?: string; on?: () => void; primary?: boolean; dis?: boolean }) {
-  const c = <><span className={`flex h-14 w-14 items-center justify-center rounded-full ${primary ? "bg-[#000] text-[#fff]" : "bg-[#F2F2F7] text-[#1C1C1E]"} ${dis ? "opacity-40" : ""}`}><I size={21} strokeWidth={1.7} /></span><span className={`text-[13px] leading-4 ${dis ? "text-[#C7C7CC]" : "text-[#1C1C1E]"}`}>{l}</span></>
+function Act({ I, l, href, on, primary, accent, dis }: { I: any; l: string; href?: string; on?: () => void; primary?: boolean; accent?: boolean; dis?: boolean }) {
+  const circleBg = accent ? "bg-[#0A84FF] text-[#fff]" : primary ? "bg-[#000] text-[#fff]" : "bg-[#F2F2F7] text-[#1C1C1E]"
+  const c = <><span className={`flex h-14 w-14 items-center justify-center rounded-full ${circleBg} ${dis ? "opacity-40" : ""}`}><I size={21} strokeWidth={1.7} /></span><span className={`text-[13px] leading-4 ${dis ? "text-[#C7C7CC]" : accent ? "text-[#0A84FF]" : "text-[#1C1C1E]"}`}>{l}</span></>
   const cls = "flex w-[72px] flex-col items-center gap-2 active:opacity-70"
   return href && !dis ? <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener" onClick={() => void hapticTap()} className={cls}>{c}</a> : <button type="button" disabled={dis} onClick={() => { void hapticTap(); on?.() }} className={cls}>{c}</button>
 }
@@ -54,7 +55,7 @@ export default function ChFicheM({ c, team, onClose, onEdit }: { c: Chantier; te
   }, [photos, facts, devis, team, st, c.created_at])
   const [sc, ss] = ST_C[late ? "upcoming" : st]
   const hasPos = c.lat != null && c.lng != null
-  const head = <div className="relative bg-[#000]">
+  const head = <div className="relative bg-[#000]" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
     <div className="pointer-events-none relative h-[230px] overflow-hidden">
       {hasPos ? <ChMap items={[{ id: c.id, lat: c.lat!, lng: c.lng!, color: st === "in_progress" ? "#30D158" : st === "upcoming" ? "#FF9F0A" : "#0A84FF", label: "" }]} selected={c.id} layer="sat" me={null} initial={{ lat: c.lat!, lng: c.lng!, zoom: 17 }} onSelect={() => {}} className="absolute inset-0" />
         : <div className="absolute inset-0 bg-[linear-gradient(180deg,#2C2C2E,#1C1C1E)]" />}
@@ -69,7 +70,7 @@ export default function ChFicheM({ c, team, onClose, onEdit }: { c: Chantier; te
       {c.client_nom && <div className="mt-1 text-[19px] leading-6 text-[#3C3C43]">{c.client_nom}</div>}
       {c.address && <div className="mt-0.5 text-[16px] leading-[22px] text-[#6E6E73]">{c.address.replace(/,?\s*\d{5}\s*/, " · ").replace(/\s·\s$/, "")}</div>}
       <div className="mt-6 flex justify-between px-1">
-        <Act I={Navigation} l="Itinéraire" primary href={hasPos || c.address ? itineraryUrl(c) : undefined} dis={!hasPos && !c.address} />
+        <Act I={Navigation} l="Itinéraire" accent href={hasPos || c.address ? itineraryUrl(c) : undefined} dis={!hasPos && !c.address} />
         <Act I={Camera} l="Photo" on={() => file.current?.click()} dis={busy} />
         <Act I={Phone} l="Appeler" href={tel} dis={!tel} />
         <Act I={Share} l="Partager" on={() => void share()} />
