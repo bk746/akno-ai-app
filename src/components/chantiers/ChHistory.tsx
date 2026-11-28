@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Search, HardHat, Plus, Map as MapI } from "lucide-react"
 import { IosPage, Segmented } from "../nav/IosPage"
-import { PushLayer } from "../m/MPage"
+import { PushLayer, usePushClose } from "../m/MPage"
 import { eurM } from "../m/DocRow"
 import { effectiveStatus, type ChStatus } from "../../lib/chantierCalc"
 import { listChantierPhotos, photoUrl, usePhotoTick, type Chantier } from "../../lib/chantiers"
@@ -26,7 +26,8 @@ function Thumb({ id }: { id: string }) {
   return <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[#F2F2F7] text-[#8E8E93]">{u ? <img src={u} alt="" className="h-full w-full object-cover" draggable={false} /> : <HardHat size={22} strokeWidth={1.6} />}</span>
 }
 
-export default function ChHistory({ rows, onPick, onClose, onNew, amount }: { rows: Chantier[]; onPick: (id: string) => void; onClose: () => void; onNew?: () => void; amount?: (c: Chantier) => number | null }) {
+function ChHistoryInner({ rows, onPick, onClose, onNew, amount }: { rows: Chantier[]; onPick: (id: string) => void; onClose: () => void; onNew?: () => void; amount?: (c: Chantier) => number | null }) {
+  const dismiss = usePushClose(onClose)
   const [seg, setSeg] = useState<ChStatus>("done"), [q, setQ] = useState("")
   const groups = useMemo(() => {
     const n = q.trim().toLowerCase()
@@ -36,9 +37,8 @@ export default function ChHistory({ rows, onPick, onClose, onNew, amount }: { ro
     for (const c of xs) { const d = (seg === "upcoming" ? c.start_date : c.end_date || c.start_date) || c.created_at?.slice(0, 10) || ""; const k = d ? `${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : "Sans date"; m.set(k, [...(m.get(k) || []), c]) }
     return [...m.entries()]
   }, [rows, seg, q])
-  return <PushLayer label="Chantiers" onClose={onClose}>
-    <IosPage title="Chantiers" flush spacer={14}
-      caps={[...(onNew ? [{ I: Plus, label: "Nouveau chantier", on: onNew }] : []), { I: MapI, label: "Retour à la carte", on: onClose }]}
+  return <IosPage title="Chantiers" flush spacer={14}
+      caps={[...(onNew ? [{ I: Plus, label: "Nouveau chantier", on: onNew }] : []), { I: MapI, label: "Retour à la carte", on: dismiss }]}
       mid={<Segmented label="Statut des chantiers" layoutId="ch-hist-seg" value={seg} onPick={v => { void hapticTap("select"); setSeg(v) }} items={SEG} />}>
       <div className="akno-light px-5 pb-6 pt-4">
         <label className="flex h-11 items-center gap-2 rounded-[22px] bg-[#F2F2F7] px-3.5 text-[#8E8E93]"><Search size={18} strokeWidth={1.8} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher un chantier ou un client" aria-label="Rechercher un chantier ou un client" className="min-w-0 flex-1 bg-transparent text-[17px] text-[#000] outline-none placeholder:text-[#8E8E93]" /></label>
@@ -52,5 +52,8 @@ export default function ChHistory({ rows, onPick, onClose, onNew, amount }: { ro
           : <div className="mt-10 text-center text-[15px] text-[#6E6E73]">Aucun chantier {SEG.find(x => x[0] === seg)![1].toLowerCase()}.</div>}
       </div>
     </IosPage>
-  </PushLayer>
+}
+
+export default function ChHistory(props: { rows: Chantier[]; onPick: (id: string) => void; onClose: () => void; onNew?: () => void; amount?: (c: Chantier) => number | null }) {
+  return <PushLayer label="Chantiers" onClose={props.onClose}><ChHistoryInner {...props} /></PushLayer>
 }
