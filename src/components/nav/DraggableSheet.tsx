@@ -1,29 +1,29 @@
 /* Feuille blanche sur fond noir fixe : glisser, ressort iOS, défilement interne natif une fois en haut. */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react"
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react"
+import { motion, useReducedMotion } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
 import { IosScroll } from "./IosScroll"
 
 export const SHEET_OVERLAP = 40
-export const SHEET_SPRING = { type: "spring" as const, stiffness: 520, damping: 42, mass: .85 }
-const DRAG_THRESHOLD = 8
 const SNAP_VY = 520
+const SNAP_EASE = "cubic-bezier(0.32, 0.72, 0, 1)"
 
 type Snap = { top: number; expandY: number }
 
-type DragState = {
-  id: number
+type TouchDrag = {
+  on: boolean
+  engaged: boolean
   startY: number
-  startMotion: number
-  moved: boolean
+  startTy: number
+  scrollTop: number
   lastY: number
   lastT: number
   vy: number
 }
 
-const isSheetHandle = (e: PointerEvent) => {
+const isSheetHandle = (e: { target: EventTarget | null }) => {
   const t = e.target as HTMLElement
-  return !!t.closest("[data-sheet-grab],[data-sheet-header],[data-ios-chips]")
+  return !!t?.closest?.("[data-sheet-grab],[data-sheet-header],[data-ios-chips]")
 }
 
 export function DraggableSheet({
@@ -45,27 +45,65 @@ export function DraggableSheet({
 }) {
   const sheetRef = useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion()
-  const y = useMotionValue(0)
   const [snap, setSnap] = useState<Snap | null>(null)
-  const drag = useRef<DragState>({ id: -1, startY: 0, startMotion: 0, moved: false, lastY: 0, lastT: 0, vy: 0 })
-  const dragging = useRef(false)
+  const snapRef = useRef<Snap | null>(null)
+  const sheetTy = useRef(0)
   const expandedRef = useRef(!!reduce)
+  const touchDrag = useRef<TouchDrag>({ on: false, engaged: false, startY: 0, startTy: 0, scrollTop: 0, lastY: 0, lastT: 0, vy: 0 })
+  const ptrDrag = useRef({ id: -1, startY: 0, startTy: 0, moved: false, lastY: 0, lastT: 0, vy: 0 })
 
-  const setDragVisual = (on: boolean) => {
-    const el = sheetRef.current
-    if (!el) return
-    dragging.current = on
-    el.style.willChange = on ? "transform" : "auto"
-    el.style.touchAction = on ? "none" : "pan-y"
+  snapRef.current = snap
+
+  const isSheetUp = () => {
+    const s = snapRef.current
+    if (!s) return false
+    return Math.abs(sheetTy.current - s.expandY) < 8
   }
 
-  const syncScroll = (motionY: number) => {
+  const syncScroll = (ty: number) => {
     const sc = scrollRef.current
-    if (!sc || !snap) return
-    const ex = Math.abs(motionY - snap.expandY) < 8
+    const s = snapRef.current
+    if (!sc || !s) return
+    const ex = Math.abs(ty - s.expandY) < 8
     expandedRef.current = ex
     sc.style.overflowY = reduce || ex ? "auto" : "hidden"
     if (!ex) sc.scrollTop = 0
+  }
+
+  const applyTy = (v: number, slide = false) => {
+    const el = sheetRef.current
+    const s = snapRef.current
+    if (!el || !s) return
+    const ty = Math.min(0, Math.max(s.expandY, v))
+    sheetTy.current = ty
+    if (slide) {
+      el.style.transition = `transform 0.4s ${SNAP_EASE}`
+      const done = () => {
+        el.style.transition = ""
+        el.removeEventListener("transitionend", done)
+      }
+      el.addEventListener("transitionend", done)
+    } else {
+      el.style.transition = "none"
+    }
+    el.style.transform = `translate3d(0,${ty}px,0)`
+    syncScroll(ty)
+  }
+
+  const snapEnd = (vy: number) => {
+    const s = snapRef.current
+    if (!s || reduce) return
+    const ey = s.expandY
+    const curr = sheetTy.current
+    let target: number
+    if (vy > SNAP_VY) target = 0
+    else if (vy < -SNAP_VY) target = ey
+    else {
+      const mid = ey / 2
+      target = curr < mid ? ey : 0
+    }
+    applyTy(target, true)
+    void hapticTap("select")
   }
 
   useLayoutEffect(() => {
@@ -85,57 +123,100 @@ export function DraggableSheet({
   }, [headRef, heroRef])
 
   useLayoutEffect(() => {
-    if (reduce && snap) {
-      y.set(snap.expandY)
+    if (!snap) return
+    if (reduce) {
+      applyTy(snap.expandY)
       expandedRef.current = true
-      syncScroll(snap.expandY)
+    } else {
+      applyTy(sheetTy.current)
     }
-  }, [reduce, snap, y])
+  }, [snap, reduce])
 
   useEffect(() => {
-    if (!snap) return
-    return y.on("change", v => syncScroll(v))
-  }, [snap, y, scrollRef, reduce])
-
-  const snapSheet = (vy: number) => {
-    if (!snap || reduce) return
-    const ey = snap.expandY
-    const curr = y.get()
-    let target: number
-    if (vy > SNAP_VY) target = 0
-    else if (vy < -SNAP_VY) target = ey
-    else {
-      const mid = ey / 2
-      target = curr < mid ? ey : 0
+    const sc = scrollRef.current
+    if (!sc || reduce) return
+    let raf = 0
+    const moveSheet = (ty: number) => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => applyTy(ty))
     }
-    void animate(y, target, SHEET_SPRING).then(() => { void hapticTap("select") })
-  }
+
+    const onStart = (e: TouchEvent) => {
+      if (!snapRef.current || e.touches.length !== 1) return
+      const t = e.touches[0]
+      touchDrag.current = {
+        on: true,
+        engaged: false,
+        startY: t.clientY,
+        startTy: sheetTy.current,
+        scrollTop: sc.scrollTop,
+        lastY: t.clientY,
+        lastT: performance.now(),
+        vy: 0,
+      }
+    }
+
+    const onMove = (e: TouchEvent) => {
+      const st = touchDrag.current
+      if (!st.on || !snapRef.current || e.touches.length !== 1) return
+      const t = e.touches[0]
+      const dy = t.clientY - st.startY
+      const now = performance.now()
+      const dt = Math.max(now - st.lastT, 1)
+      st.vy = ((t.clientY - st.lastY) / dt) * 1000
+      st.lastY = t.clientY
+      st.lastT = now
+
+      const up = isSheetUp()
+      if ((up && st.scrollTop <= 0 && dy > 0) || !up) {
+        e.preventDefault()
+        st.engaged = true
+        moveSheet(st.startTy + (t.clientY - st.startY))
+      }
+    }
+
+    const onEnd = () => {
+      const st = touchDrag.current
+      if (!st.on) return
+      st.on = false
+      if (st.engaged) snapEnd(st.vy)
+    }
+
+    sc.addEventListener("touchstart", onStart, { passive: true })
+    sc.addEventListener("touchmove", onMove, { passive: false })
+    sc.addEventListener("touchend", onEnd)
+    sc.addEventListener("touchcancel", onEnd)
+    return () => {
+      cancelAnimationFrame(raf)
+      sc.removeEventListener("touchstart", onStart)
+      sc.removeEventListener("touchmove", onMove)
+      sc.removeEventListener("touchend", onEnd)
+      sc.removeEventListener("touchcancel", onEnd)
+    }
+  }, [scrollRef, reduce])
 
   const onPointerDown = (e: PointerEvent) => {
-    if (reduce || !snap || e.button !== 0) return
+    if (reduce || !snap || e.button !== 0 || e.pointerType === "touch") return
     const sc = scrollRef.current
     const inScroll = sc?.contains(e.target as Node)
     const force = isSheetHandle(e)
     const ex = expandedRef.current
     if (inScroll && ex && !force) return
     if (inScroll && ex && (sc?.scrollTop ?? 0) > 0 && !force) return
-    drag.current = {
+    ptrDrag.current = {
       id: e.pointerId,
       startY: e.clientY,
-      startMotion: y.get(),
+      startTy: sheetTy.current,
       moved: force,
       lastY: e.clientY,
       lastT: performance.now(),
       vy: 0,
     }
-    if (force) {
-      setDragVisual(true)
-      sheetRef.current?.setPointerCapture(e.pointerId)
-    }
+    if (force) sheetRef.current?.setPointerCapture(e.pointerId)
   }
 
   const onPointerMove = (e: PointerEvent) => {
-    const s = drag.current
+    const s = ptrDrag.current
     if (!snap || s.id !== e.pointerId) return
     const dy = e.clientY - s.startY
     const now = performance.now()
@@ -144,68 +225,56 @@ export function DraggableSheet({
     s.lastY = e.clientY
     s.lastT = now
     if (!s.moved) {
-      if (Math.abs(dy) < DRAG_THRESHOLD) return
+      if (Math.abs(dy) < 8) return
       s.moved = true
-      setDragVisual(true)
       try { sheetRef.current?.setPointerCapture(e.pointerId) } catch { /* */ }
     }
     e.preventDefault()
-    const next = Math.min(0, Math.max(snap.expandY, s.startMotion + dy))
-    y.set(next)
+    applyTy(s.startTy + dy)
   }
 
-  const endDrag = (e: PointerEvent) => {
-    const s = drag.current
+  const endPtr = (e: PointerEvent) => {
+    const s = ptrDrag.current
     if (s.id !== e.pointerId) return
-    setDragVisual(false)
-    if (s.moved) snapSheet(s.vy)
-    if (s.moved) e.preventDefault()
+    if (s.moved) snapEnd(s.vy)
     try { sheetRef.current?.releasePointerCapture(e.pointerId) } catch { /* */ }
-    drag.current = { ...drag.current, id: -1, moved: false }
+    ptrDrag.current = { ...s, id: -1, moved: false }
   }
-
-  useEffect(() => {
-    const sc = scrollRef.current
-    if (!sc) return
-    const block = (e: TouchEvent) => { if (dragging.current) e.preventDefault() }
-    sc.addEventListener("touchstart", () => {}, { passive: true })
-    sc.addEventListener("touchmove", block, { passive: false })
-    return () => sc.removeEventListener("touchmove", block)
-  }, [scrollRef])
 
   const inner = <>
     <div data-ios-scroll-sentinel aria-hidden />
     <div className={`flex flex-col ${flush ? "" : "px-4"}`}>{children}</div>
   </>
 
-  const top = useTransform(y, v => (snap ? snap.top + v : null))
-
   return (
-    <motion.div
+    <div
       ref={sheetRef}
       data-ios-sheet
-      className="ak-sheet akno-light fixed inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
-      style={{ top: snap ? top : "42%", bottom: 0, touchAction: "pan-y" }}
+      className="ak-sheet akno-light ios-drag-sheet fixed inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
+      style={{ top: snap?.top ?? "42%", bottom: 0, touchAction: "pan-y" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      onPointerUp={endPtr}
+      onPointerCancel={endPtr}
     >
       <div aria-hidden data-sheet-grab className="ak-grab shrink-0 touch-none" />
       {chips && <div data-ios-chips className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-5 pb-2 touch-none">{chips}</div>}
       <IosScroll
         ref={scrollRef}
         page
+        className="ios-drag-sheet-scroll"
         style={{
           overflowY: "hidden",
           paddingBottom: "var(--page-bottom)",
           scrollPaddingBottom: "var(--page-bottom)",
+          overscrollBehaviorY: "contain",
+          touchAction: "pan-y",
         }}
       >
         {stagger
           ? <motion.div initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: .03 } } }}>{inner}</motion.div>
           : inner}
       </IosScroll>
-    </motion.div>
+    </div>
   )
 }
