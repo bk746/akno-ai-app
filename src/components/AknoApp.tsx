@@ -925,7 +925,7 @@ function PageHead({ title, to }: { title: string; to: P }) {
 /* update66 · Clients (page chargée à la demande) */
 function ClP() {
   const { desk } = useC()
-  if (!desk) return <div className="flex min-h-0 flex-1 flex-col bg-[#000]"><ClientsPage /></div>
+  if (!desk) return <div data-page-scroll className="flex min-h-0 flex-1 flex-col bg-[#fff]"><ClientsPage /></div>
   return <div className="akno-light flex min-h-0 flex-1 flex-col bg-[#fff]"><ClientsPage head={<PageHead title="Clients" to="rec" />} /></div>
 }
 /* update65 · Équipe (page chargée à la demande) */
@@ -1910,8 +1910,12 @@ function AknoApp() {
   // update72 · Android : le bouton retour, sans historique, ramène de Réglages / Relances / Équipe / Clients vers l'onglet d'accueil
   // (ou Réglages) au lieu de quitter l'app ; sur un onglet principal, l'app se met en arrière-plan comme avant.
   const goRef = useRef(go); goRef.current = go
-  useEffect(() => { const f = (e: Event) => { const b = page === "eq" || page === "cl" ? "set" : page === "set" || page === "rel" ? (rr.reception || !rr.ready ? "rec" : "ag") : null; if (b) { e.preventDefault(); goRef.current(b as P) } }
+  useEffect(() => { const f = (e: Event) => { const b = page === "eq" || page === "cl" ? (lastTab() as P) : page === "set" || page === "rel" ? (rr.reception || !rr.ready ? "rec" : "ag") : null; if (b) { e.preventDefault(); goRef.current(b) } }
     addEventListener("akno:back", f); return () => removeEventListener("akno:back", f) }, [page, rr.reception, rr.ready])
+  useEffect(() => {
+    if (desk) return
+    if (page === "cl" || page === "eq") { document.documentElement.classList.add("nav-push"); return () => { document.documentElement.classList.remove("nav-push") } }
+  }, [page, desk])
   const setChat = (b: boolean) => { setChatS(b); navigate(`/${slugOf(page)}${b ? "?chat=1" : ""}`, { replace: true }) }
   const modal = (x: Modal) => {
     if (x?.kind === "devis") { setM(null); const req = { prefill: x.data }; if (DevisEditor.ready()) setEd(req); else void DevisEditor.preload().then(() => setEd(req), () => setEd(req)); return }
