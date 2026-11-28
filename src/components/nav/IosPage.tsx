@@ -54,7 +54,7 @@ export function IosPage({ title, caps, mid, hero, chips, children, lead, sheetTo
   const scrollRef = useRef<HTMLDivElement>(null)
   const pt = heroPt ?? (mid ? 18 : 52), pb = sheetTop ?? (mid ? 52 : 74)
 
-  return <div data-ios-drag-sheet className="ak-page relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black">
+  return <div data-ios-drag-sheet className="ak-page relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-black">
     <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full h-[100vh] bg-black" />
     <div ref={headRef} className="relative z-30 shrink-0 bg-black">
       <NavBar title={title} caps={caps} lead={lead} scroller={scrollRef} />
