@@ -137,8 +137,9 @@ export const F = ({ l, children }: any) => <label className="block"><span classN
    update73 · pied de feuille = un seul bloc plein (plus de dégradé ni de boutons flottants) ; le contenu réserve la hauteur
    réelle du pied (mesurée) et, quand un champ prend le focus (clavier ouvert), il défile pour que ce champ reste visible
    AU-DESSUS du pied : le pied ne recouvre plus jamais le champ en cours de saisie. */
-export function Sheet({ title, sub, onClose, children, c, footer, z = 50 }: any) {
+export function Sheet({ title, sub, onClose, children, c, footer, z = 50, focusClient }: any) {
   const { desk } = useC(), sc = useRef<HTMLDivElement>(null), ft = useRef<HTMLDivElement>(null), [fh, setFh] = useState(0)
+  const onEntered = () => { if (!desk && focusClient) sc.current?.querySelector<HTMLInputElement>('input[list="akno-clients"]')?.focus({ preventScroll: true }) }
   useEffect(() => {
     const f = ft.current; if (!f) return
     const ro = new ResizeObserver(() => setFh(Math.ceil(f.getBoundingClientRect().height))); ro.observe(f); return () => ro.disconnect()
@@ -158,10 +159,10 @@ export function Sheet({ title, sub, onClose, children, c, footer, z = 50 }: any)
     return () => { clearTimeout(t); el.removeEventListener("focusin", onFocus); vv?.removeEventListener("resize", onVV) }
   }, [])
   const padB = footer ? (fh ? fh + 20 : desk ? 104 : 132) : undefined
-  return <ModalSheet label={title} onClose={onClose} desk={desk} z={z} className={`bg-[#121214] ${desk ? "" : "border-t border-white/[.08]"}`} deskClass="max-w-[480px]">
+  return <ModalSheet label={title} onClose={onClose} desk={desk} z={z} onEntered={onEntered} className={`bg-[#121214] ${desk ? "" : "border-t border-white/[.08]"}`} deskClass="max-w-[480px]">
       <div ref={sc} data-sheet-scroll className={`min-h-0 overflow-y-auto overscroll-contain ${footer ? "flex-1" : ""} ${desk ? (footer ? "px-6 pt-6" : "p-6") : "px-5 pt-3"}`} style={footer ? { paddingBottom: padB, scrollPaddingBottom: padB } : desk ? {} : { paddingBottom: "max(28px, var(--sab))" }}>
       {!desk && <div aria-hidden className="mb-4 h-[5px]" />}
-      <div className="mb-6 flex items-center gap-3">{c && <Circ><Blob c={c} s={20} /></Circ>}<div className="min-w-0"><div className={`truncate ${tx.title}`}>{title}</div>{sub && <div className={`truncate ${tx.cap}`}>{sub}</div>}</div><button type="button" aria-label="Fermer" onClick={onClose} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[.07] text-white/70 hover:text-white"><X size={IS} strokeWidth={SW} /></button></div>
+      <div data-sheet-header className="mb-6 flex items-center gap-3">{c && <Circ><Blob c={c} s={20} /></Circ>}<div className="min-w-0"><div className={`truncate ${tx.title}`}>{title}</div>{sub && <div className={`truncate ${tx.cap}`}>{sub}</div>}</div><button type="button" aria-label="Fermer" onClick={onClose} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[.07] text-white/70 hover:text-white"><X size={IS} strokeWidth={SW} /></button></div>
       {children}</div>
       {footer && <div ref={ft} data-sheet-footer className={`absolute inset-x-0 bottom-0 z-10 border-t border-white/[.07] bg-[#121214] ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`} style={{ paddingBottom: desk ? undefined : "max(14px, calc(var(--sab) - var(--kb, 0px)))" }}>{footer}</div>}
   </ModalSheet>
