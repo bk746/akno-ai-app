@@ -21,9 +21,10 @@ export function ContactsAvatar({ name, size = 96, kind = "particulier" }: { name
 
 function ActBtnDark({ a }: { a: FAct }) {
   const on = !a.dis && (!!a.href || !!a.on)
-  const circle = <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full text-white" style={{ background: on ? ACT_BLUE : "#C7C7CC" }}><a.I size={21} strokeWidth={1.6} /></span>
-  const lab = <span className="text-[12px] font-medium text-[#6E6E73]">{a.l}</span>
-  const cls = "flex w-[68px] flex-col items-center gap-[7px] [-webkit-tap-highlight-color:transparent]"
+  const main = a.l === "Appeler"
+  const circle = <span className="flex h-14 w-14 items-center justify-center rounded-full shadow-[inset_0_0_0_.5px_rgba(255,255,255,.08)]" style={{ background: main && on ? "#fff" : "#1C1C1E", color: main && on ? "#000" : "#fff", opacity: on ? 1 : .4 }}><a.I size={22} strokeWidth={1.6} /></span>
+  const lab = <span className="text-[13px] font-medium text-[rgba(235,235,245,.6)]">{a.l}</span>
+  const cls = "flex w-[76px] flex-col items-center gap-2 [-webkit-tap-highlight-color:transparent]"
   if (a.href && !a.dis) return <motion.a whileTap={{ scale: .9 }} href={a.href} target={a.ext ? "_blank" : undefined} rel={a.ext ? "noreferrer" : undefined} onClick={() => { void hapticTap(); a.on?.() }} className={cls} aria-label={a.l}>{circle}{lab}</motion.a>
   return <motion.button type="button" whileTap={{ scale: .9 }} disabled={a.dis || !a.on} onClick={() => { void hapticTap(); a.on?.() }} className={cls} aria-label={a.l}>{circle}{lab}</motion.button>
 }
@@ -59,12 +60,12 @@ export function FicheShell({ name, sub, status, avatar, acts, tab, onTab, onBack
   dark?: boolean
 }) {
   if (dark) {
-    const headDark = <div className="relative bg-[#000]" style={{ paddingTop: "calc(max(calc(var(--sat) - 7px), 6px) + 52px)" }}>
+    const headDark = <div className="relative" style={{ paddingTop: 6 }}>
       <div className="flex flex-col items-center px-4">{avatar}<h1 className="mt-4 max-w-full truncate text-center text-[30px] font-semibold leading-9 tracking-[-0.025em] text-[#fff]">{name}</h1>{sub && <div className="mt-0.5 text-center text-[17px] leading-[22px] text-[rgba(235,235,245,.6)]">{sub}</div>}{status && <div className="mt-1.5 text-center text-[15px] leading-5">{status}</div>}</div>
       <div className="flex justify-between px-6 pt-5">{acts.map(a => <ActBtnDark key={a.l} a={a} />)}</div>{extraTop}
-      <div className="px-5 pb-6 pt-6"><Segmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>
+      <div className="px-[72px] pb-6 pt-6"><Segmented label="Détails ou historique" layoutId={`fiche-seg-${name}`} value={tab} onPick={onTab} items={[["det", "Détails"], ["hist", "Historique"]]} /></div>
     </div>
-    return <PushScroll dark at={300} title={name} left={<BackBtn on={onBack} dark />} right={onEdit ? <GlassBtn dark on={onEdit}>{editLabel}</GlassBtn> : undefined} head={headDark}><div className="px-4 pt-6">{children}</div></PushScroll>
+    return <PushScroll dark at={300} title={name} left={<BackBtn on={onBack} dark />} right={onEdit ? <GlassBtn dark on={onEdit}>{editLabel}</GlassBtn> : undefined} head={headDark}><div className="px-4">{children}</div></PushScroll>
   }
   const head = <div className="bg-[#F2F2F7]">
     <div className="flex flex-col items-center px-4 pt-2">

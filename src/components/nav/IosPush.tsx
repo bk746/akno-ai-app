@@ -20,21 +20,21 @@ const clearBase = (el: HTMLElement | null) => { if (!el) return; el.style.transf
 
 const pushHost = () => (document.querySelector("[data-mobile-nav]")?.parentElement as HTMLElement | null) || document.body
 
-function usePushNav(on: boolean) {
+function usePushNav(on: boolean, keep?: boolean) {
   useEffect(() => {
     const el = document.documentElement
-    if (!on) return
+    if (!on || keep) return
     el.classList.add("nav-push")
     void hapticTap()
     return () => { el.classList.remove("nav-push") }
-  }, [on])
+  }, [on, keep])
 }
 
 /** Écran poussé depuis une liste (clients, réception, équipe…). */
-export function IosPush({ children, onClose, label, bg }: { children: ReactNode; onClose: () => void; label: string; bg?: string }) {
+export function IosPush({ children, onClose, label, bg, keepNav }: { children: ReactNode; onClose: () => void; label: string; bg?: string; keepNav?: boolean }) {
   const reduce = useReducedMotion()
   const [isPresent, safeToRemove] = usePresence()
-  usePushNav(isPresent)
+  usePushNav(isPresent, keepNav)
   const baseRef = useRef<HTMLElement | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const closing = useRef(false)

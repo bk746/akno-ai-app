@@ -225,7 +225,7 @@ label:focus-within input:focus-visible { outline: none; }
    --nav-h / --nav-gap : barre flottante (hauteur, écart au bas = au-dessus du home indicator)
    --page-bottom : réserve en bas de CHAQUE zone qui défile sous la barre (barre + écart + marge de lecture)
    --sheet-bottom : bas des feuilles (pied de page, zone de saisie) au-dessus du home indicator */
-:root{--nav-h:56px;--nav-gap:calc(env(safe-area-inset-bottom,0px) + 8px);--page-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 16px);--sheet-bottom:max(var(--sab),16px)}
+:root{--nav-h:56px;--nav-gap:calc(var(--sab) + 8px);--page-bottom:calc(var(--nav-h) + var(--sab) + 16px);--sheet-bottom:max(var(--sab),16px)}
 .pb-page{padding-bottom:var(--page-bottom)!important}
 .pb-sheet{padding-bottom:var(--sheet-bottom)!important}
 /* champ focalisé ou ancre : jamais caché sous la barre flottante */
@@ -486,3 +486,12 @@ button, a, [role="button"], [role="tab"], [data-press], [data-hit], [data-qa], [
 }
 /* Chantiers (carte Plans) : pas de bande blanche sous la barre d'onglets ; la carte va jusqu'en bas */
 .nav-ch-map [data-mobile-nav-fade]{opacity:0!important}
+
+/* Réception : environnement iOS natif — pas de sélection de texte hors champs, pas de menu d'appui long */
+[data-ios-drag-sheet],[data-push-layer]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-ios-drag-sheet] :is(input,textarea,[contenteditable]),[data-push-layer] :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
+/* fiche client sombre (Réception) : fond dégradé, avatar à anneau, verre sombre */
+.fiche-dark{background:radial-gradient(120% 55% at 50% 12%,#1c1c1f 0%,#0b0b0c 60%,#000 100%)}
+.fiche-dark .ak-seg button{color:#fff!important;font-weight:600}
+.fiche-dark .ak-seg span[class*="bg-[#fff]"]{background:#3A3A3C!important;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1)!important}
+.fiche-dark .ak-seg{background:rgba(28,28,30,.9);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}

@@ -1,6 +1,7 @@
 /* Gabarit commun des pages à onglet sur mobile : haut fixe, feuille blanche déplaçable, défilement natif. */
 import { useEffect, useRef, type ReactNode } from "react"
 import { motion } from "motion/react"
+import { Info } from "lucide-react"
 import { hapticTap } from "../../lib/haptics"
 import { DraggableSheet } from "./DraggableSheet"
 

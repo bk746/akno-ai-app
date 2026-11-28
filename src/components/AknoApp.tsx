@@ -72,10 +72,10 @@ import { applyUpdate, initAppUpdate, isChunkError, recoverChunkError } from "../
 import { CloudDownload } from "lucide-react"
 import MobileNav, { type CreateKind } from "./nav/MobileNav"
 import { DocRow, StDot, BigEur, eurM, frShort, MO_L, type StT } from "./m/DocRow"
-import { MListPage, PushLayer } from "./m/MPage"
+import { MListPage, PushLayer, useDarkNav } from "./m/MPage"
 import SignSheet from "./m/SignSheet"
 import { AgDay, AgWeek, AgMonth, AgTeam, TeamPill, TeamFilterSheet, useAgendaM, addMonth, TODAY_M, dayLong, MONTHS_L, monOf as agMonOf } from "./m/MAgenda"
-import { ContactsAvatar, FicheShell, KV as MKV, LSec, LCard, DocLine, HistTimeline, useClientFactures, requestEditClient, type FAct, type CFact } from "./m/Fiche"
+import { ContactsAvatar, FicheShell, DBlk, DRow, KV as MKV, LSec, LCard, DocLine, HistTimeline, useClientFactures, requestEditClient, type FAct, type CFact } from "./m/Fiche"
 import { chantiersOfClient } from "./chantiers/ClientChantiers"
 import { STATUS_COLOR, STATUS_LABEL, effectiveStatus, progressPct, rangeLabel } from "../lib/chantierCalc"
 import { SatThumb } from "./SatThumb"
@@ -252,9 +252,9 @@ function Shell({ k, lead, label, fig, sub, actions, children, mid, bodyKey, alt,
   const heroBot = <button type="button" aria-label="Ouvrir l'assistant" onClick={() => setChat(true)} className="flex h-[104px] w-[104px] shrink-0 items-center justify-center select-none transition-transform duration-150 active:scale-95 [-webkit-tap-highlight-color:transparent]">{lead || <motion.div animate={{ y: [0, -3, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }} className="drop-shadow-[0_8px_16px_rgba(0,0,0,.45)]"><Blob c="#E6E6E6" s={96} /></motion.div>}</button>
   const hero = noHero ? (midBelowHero && mid ? <div className="w-full px-5 pb-2 pt-1">{mid}</div> : undefined) : <>
     {heroBot}
-    {lab && <div className={`${midBelowHero ? "mt-6" : mid ? "mt-2.5" : "mt-3.5"} flex items-center justify-center gap-1.5 text-[13px] leading-4 text-[#A1A1A6] [&>span:first-child]:h-[7px] [&>span:first-child]:w-[7px]`}>{lab}</div>}
-    <div className={`${midBelowHero ? "mt-2" : mid ? "mt-1.5" : "mt-3.5"} flex items-baseline justify-center text-[64px] font-semibold leading-[64px] tracking-[-0.03em] tabular-nums text-white`}>{fig}</div>
-    <div className={`mt-1.5 ${midBelowHero ? "text-[19px]" : mid ? "text-[17px]" : "text-[19px]"} leading-6 text-[rgba(235,235,245,.72)]`}>{sub}</div>
+    {lab && <div className={`${midBelowHero ? "mt-6" : mid ? "mt-2.5" : k === "rec" ? "mt-2" : "mt-3.5"} flex items-center justify-center gap-1.5 text-[13px] leading-4 text-[#A1A1A6] [&>span:first-child]:h-[7px] [&>span:first-child]:w-[7px]`}>{lab}</div>}
+    <div className={`${midBelowHero ? "mt-2" : mid ? "mt-1.5" : k === "rec" ? "mt-[18px]" : "mt-3.5"} flex items-baseline justify-center text-[64px] font-semibold leading-[64px] tracking-[-0.03em] tabular-nums text-white`}>{fig}</div>
+    <div className={`${k === "rec" ? "mt-[3px]" : "mt-1.5"} ${midBelowHero ? "text-[19px]" : mid ? "text-[17px]" : "text-[19px]"} leading-6 text-[rgba(235,235,245,.72)]`}>{sub}</div>
     {midBelowHero && mid && <div className="mt-5 w-full self-stretch">{mid}</div>}
   </>
   const ttl = title || (k === "dev" ? "Facturation" : k === "rel" ? "Relances" : k ? A[k].tab : "")
@@ -435,7 +435,7 @@ function RecFull() {
   const done = (x: Call) => { const snap = s; set(y => ({ ...y, calls: y.calls.map(z => z.id === x.id ? { ...z, callback: false } : z) })); toast(`${x.name} · marqué rappelé`, () => set(() => snap)) }
   const TRow = (x: Call, i: number) => <Row key={x.id} first={i === 0} label={x.name} urgent={!!x.urgent} onClick={() => open(x)} lead={<Av n={x.name} />} t={x.name} s={`${x.tag || x.topic}${x.rappelAt ? ` · ${x.rappelAt}` : ""} · ${x.day ? `${x.day.toLowerCase()} ` : ""}${x.time}`} r={<TBtn I={Phone} solid label={`Appeler ${x.name}`} href={`tel:${tel(x.name)}`} onClick={() => done(x)} />} />
   const CRow = (x: Call, i: number) => <Row key={x.id} first={i === 0} label={x.name} urgent={!!x.urgent} onClick={() => open(x)} lead={<Av n={x.name} />} t={x.name} s={`${x.tag || x.topic}${x.rappelAt ? ` · ${x.rappelAt}` : ""} · ${x.time}`} r={<StatusText tone={x.callback ? "danger" : "muted"} check={!x.callback}>{x.callback ? "À rappeler" : "Traité"}</StatusText>} />
-  return <><Shell k="rec" fig={<Num n={weekN} />} sub="appels reçus cette semaine" actions={[
+  return <><Shell k="rec" heroPt={44} sheetTop={73} fig={<Num n={weekN} />} sub="appels reçus cette semaine" actions={[
     { I: Plus, l: "Note", on: () => modal({ kind: "call" }) }, { I: Users, l: "Contacts", on: () => { if (play) pl.toggle(); modal({ kind: "contacts" }) } },
     { I: PhoneCall, l: "Appels", on: () => { if (play) pl.toggle(); modal({ kind: "calls" }) } }, { I: Settings, l: "Réglages", label: "Réglages de la réceptionniste", on: () => modal({ kind: "recReglages" }) }]}>
     {!desk && <>
@@ -1240,7 +1240,9 @@ function ClientSheet({ name, callId, eventId, close }: { name: string; callId?: 
 }
 /* Fiche client / appel (Réception, Clients) — style Contacts iOS, design clair unique */
 function MFiche({ nm, call, calls, playable, devis, evs, rels, fiche, ficheOk, reloadFiche, raw, ph, addr, email, st, close, seed, linked, cl, ev, existingDv, genBusy, genErr, generateDevis }: any) {
-  const { modal, setChat, go } = useC(), facts = useClientFactures(nm)
+  const { modal, setChat, go, page } = useC(), facts = useClientFactures(nm)
+  const dark = page === "rec" // fiche ouverte depuis Réception : thème sombre (maquette), barre d'onglets visible en verre sombre
+  useDarkNav(dark)
   const [tab, setTab] = useState<"det" | "hist">("det"), [edit, setEdit] = useState(0)
   const known = !!fiche || !!cl
   const unknownName = /^((client )?inconnu\b.*)?$/i.test(String(nm).trim())
@@ -1248,11 +1250,12 @@ function MFiche({ nm, call, calls, playable, devis, evs, rels, fiche, ficheOk, r
   const title = unknownName && phoneAsName ? (ph || nm) : nm
   const onDevis = () => call ? void generateDevis() : modal({ kind: "devis", data: { client: nm, objet: ev?.topic || call?.besoin || call?.topic } })
   const acts: FAct[] = [{ I: Phone, l: "Appeler", href: raw ? `tel:${raw}` : undefined, dis: !raw }, { I: MessageSquareText, l: "SMS", href: raw ? `sms:${raw}` : undefined, dis: !raw },
-    { I: Navigation, l: "Itinéraire", href: addr ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}` : undefined, ext: true, dis: !addr }, { I: FileText, l: genBusy ? "…" : "Devis", on: onDevis, dis: genBusy }]
-  const status = call?.callback ? <span className="font-medium text-[#FF3B30]">À rappeler{call.urgent ? " · urgent" : call.rappelAt ? ` · ${call.rappelAt}` : ""}</span>
-    : !call?.callback && /^À rappeler/i.test(String(st[0])) ? <span className="font-medium text-[#FF3B30]">{st[0]}</span>
-    : st[0] !== "Client" ? <span className="text-[#6E6E73]">{st[0]}</span> : null
-  const avatar = <ContactsAvatar name={title} size={96} />
+    { I: Navigation, l: "Itinéraire", href: addr ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}` : undefined, ext: true, dis: !addr }, { I: dark ? Receipt : FileText, l: genBusy ? "…" : "Devis", on: onDevis, dis: genBusy }]
+  const RED_T = dark ? "text-[#FF6961]" : "text-[#FF3B30]", GREY_T = dark ? "text-[rgba(235,235,245,.6)]" : "text-[#6E6E73]"
+  const status = call?.callback ? <span className={`font-medium ${RED_T}`}>À rappeler{call.urgent ? " · urgent" : call.rappelAt ? ` · ${call.rappelAt}` : ""}</span>
+    : !call?.callback && /^À rappeler/i.test(String(st[0])) ? <span className={`font-medium ${RED_T}`}>{st[0]}</span>
+    : st[0] !== "Client" ? <span className={GREY_T}>{st[0]}</span> : null
+  const avatar = dark ? <span aria-hidden className="flex h-24 w-24 select-none items-center justify-center rounded-full text-[36px] font-semibold text-white shadow-[0_8px_30px_rgba(0,0,0,.5),inset_0_0_0_1.5px_rgba(255,255,255,.28)]" style={{ background: "radial-gradient(circle at 50% 20%,#5a5a5e 0%,#2c2c2e 100%)" }}>{initials(title)}</span> : <ContactsAvatar name={title} size={96} />
   const when = (x: Call) => `${x.day || "Aujourd'hui"}, ${x.time}${x.dur ? ` · ${x.dur}` : ""}`
   const addClient = () => { close(); requestNewClient({ name: unknownName || phoneAsName ? "" : nm, phone: raw, addr: addr || undefined, email: email || undefined, origine: "appel" }); go("cl") }
   const today = new Date().toISOString().slice(0, 10)
@@ -1272,6 +1275,28 @@ function MFiche({ nm, call, calls, playable, devis, evs, rels, fiche, ficheOk, r
   const histV = hist.length ? <HistTimeline items={hist} /> : <p className="text-[15px] text-[#6E6E73]">Aucun historique pour l'instant.</p>
   const lastCall = call || calls[0]
   const showAdd = (seed || linked || call) && !known
+  const whenD = (x: Call) => `${x.day || "Aujourd'hui"}, ${x.time}${x.dur ? ` · ${Math.max(1, Math.round(secs(x.dur) / 60))} min` : ""}`
+  const R24 = "!rounded-[24px]"
+  const darkBody = editor ? <div className="akno-light rounded-[24px] bg-white p-4">{editor}</div> : tab === "hist"
+    ? (hist.length ? <DBlk className={`${R24} overflow-hidden`}>{hist.map((h, i) => <div key={`${h.t}-${i}`} className={`relative flex min-h-[56px] items-center gap-3 px-5 py-2 ${i ? "before:absolute before:left-5 before:right-0 before:top-0 before:h-[.5px] before:bg-[rgba(255,255,255,.1)]" : ""}`}><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><h.I size={16} strokeWidth={1.65} /></span><span className="min-w-0 flex-1"><span className="block truncate text-[17px] leading-[22px] text-white">{h.t}</span><span className="block truncate text-[13px] leading-[18px] text-[#8E8E93]">{h.d}</span></span></div>)}</DBlk>
+      : <p className="px-1 text-[15px] text-[#8E8E93]">Aucun historique pour l'instant.</p>)
+    : <>
+      {genErr && <div className="mb-3 text-[13px] text-[#FF6961]">{genErr}</div>}
+      {lastCall && <DBlk className={`${R24} px-5 py-4`}><div className="text-[15px] leading-5 text-[#8E8E93]">Dernier appel</div><div className="mt-0.5 text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-white">{whenD(lastCall)}</div>{(lastCall.note || lastCall.besoin) && <p className="mt-2 text-[18px] leading-[24px] text-[rgba(255,255,255,.92)]">{lastCall.note || lastCall.besoin}</p>}{player}</DBlk>}
+      {(raw || email || addr) ? <DBlk className={`${R24} overflow-hidden`}>{raw && <DRow first l="Téléphone" v={ph} href={`tel:${raw}`} />}{email && <DRow first={!raw} l="E-mail" v={email} href={`mailto:${email}`} />}{addr && <DRow first={!raw && !email} l="Adresse" v={String(addr)} href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}`} />}</DBlk>
+        : <DBlk className={`${R24} px-5 py-4 text-[15px] text-[#8E8E93]`}>Aucune coordonnée. Touchez Modifier.</DBlk>}
+      {(devis.length > 0 || (facts && facts.length > 0)) && <DBlk className={`${R24} overflow-hidden`}>
+        {devis.map((d: Devis, i: number) => <button key={d.id} type="button" onClick={() => modal({ kind: "devisPrev", data: d })} className={`relative flex min-h-14 w-full items-center gap-3 px-5 text-left ${i ? "before:absolute before:left-5 before:right-0 before:top-0 before:h-[.5px] before:bg-[rgba(255,255,255,.1)]" : ""}`}><span className="min-w-0 flex-1"><span className="block truncate text-[17px] text-white">Devis N° {d.num}</span><span className="block truncate text-[13px] text-[#8E8E93]">{d.objet}</span></span><b className="text-[17px] font-semibold tabular-nums text-white">{eurM(d.amount)}</b></button>)}
+        {(facts || []).map((f, i) => <button key={f.id} type="button" onClick={() => modal({ kind: "factures", data: { id: f.id } })} className={`relative flex min-h-14 w-full items-center gap-3 px-5 text-left ${devis.length || i ? "before:absolute before:left-5 before:right-0 before:top-0 before:h-[.5px] before:bg-[rgba(255,255,255,.1)]" : ""}`}><span className="min-w-0 flex-1"><span className="block truncate text-[17px] text-white">Facture {f.numero || "(brouillon)"}</span><span className="block truncate text-[13px] text-[#8E8E93]">{f.date_emission ? frShort(f.date_emission) : "Non émise"}</span></span><b className="text-[17px] font-semibold tabular-nums text-white">{eurM(Number(f.total_ttc))}</b></button>)}
+      </DBlk>}
+      <DBlk className={`${R24} px-5 py-4`}><div className="text-[15px] leading-5 text-[#8E8E93]">Notes</div><p className={`mt-1 whitespace-pre-line text-[18px] leading-[24px] ${notes ? "text-white" : "text-[#8E8E93]"}`}>{notes || "Aucune note. Code d'accès, préférences, matériel…"}</p></DBlk>
+      {showAdd && <DBlk className={R24}><button type="button" onClick={addClient} className="flex h-14 w-full items-center px-5 text-left text-[18px] font-semibold text-white active:bg-white/5">Ajouter aux clients</button></DBlk>}
+    </>
+  if (dark) return <PushLayer keepNav onClose={close} label={`Fiche de ${title}`} bg="#000">
+    <div className="fiche-dark flex min-h-0 flex-1 flex-col">
+      <FicheShell dark name={title} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>{darkBody}</FicheShell>
+    </div>
+  </PushLayer>
   return <PushLayer onClose={close} label={`Fiche de ${title}`} bg="#F2F2F7">
     <FicheShell name={title} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>
       {genErr && <div className="mb-3 text-[13px] text-[#FF3B30]">{genErr}</div>}

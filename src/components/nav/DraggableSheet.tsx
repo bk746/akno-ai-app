@@ -87,7 +87,9 @@ export function DraggableSheet({
     } else {
       el.style.transition = "none"
     }
-    el.style.transform = `translate3d(0,${ty}px,0)`
+    /* Feuille posée à sa hauteur MAXIMALE (top = position haute, bottom = 0, safe-area comprise), abaissée par transform :
+       son bas dépasse sous l'écran, donc plus de bande noire quand la carte est tirée vers le haut. */
+    el.style.transform = `translate3d(0,${ty - s.expandY}px,0)`
     syncScroll(ty)
   }
 
@@ -266,7 +268,7 @@ export function DraggableSheet({
       ref={sheetRef}
       data-ios-sheet
       className="ak-sheet akno-light ios-drag-sheet fixed inset-x-0 bottom-0 z-20 flex min-h-0 flex-col bg-[#fff] shadow-[0_-8px_32px_rgba(0,0,0,.35)]"
-      style={{ top: snap?.top, bottom: 0, touchAction: "pan-y" }}
+      style={{ top: snap ? snap.top + snap.expandY : undefined, bottom: 0, touchAction: "pan-y" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPtr}

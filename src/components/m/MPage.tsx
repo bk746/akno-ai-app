@@ -57,7 +57,7 @@ export function PushScroll({ children, head, at = 160, dark, left, right, right2
   return <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={headBarRef} data-ios-scroll-header className="sticky top-0 z-[60] shrink-0 pointer-events-none" style={{ paddingTop: padTop || (dark ? "max(calc(var(--sat) + 5px), 6px)" : "max(calc(var(--sat) + 2px), 8px)") }}>
       {light && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" style={{ height: "env(safe-area-inset-top, var(--sat, 0px))" }} />}
-      <div data-scroll-bar aria-hidden className={`absolute inset-0 ${light ? "border-b border-[rgba(60,60,67,.12)] bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" : "bg-[#000]"}`} />
+      <div data-scroll-bar aria-hidden className={`absolute inset-0 ${light ? "border-b border-[rgba(60,60,67,.12)] bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" : "bg-[rgba(10,10,12,.72)] backdrop-blur-[20px] backdrop-saturate-150"}`} />
       <div className={`relative flex h-[52px] items-center justify-between pb-1 ${dark ? "px-5" : "px-3"}`}>
         <span className="pointer-events-auto">{left}</span>
         {title && <div data-inline-title className="absolute inset-x-20 text-center"><div className={`truncate text-[17px] font-semibold leading-[22px] ${light ? "text-[#000]" : "text-[#fff]"}`}>{title}</div>{sub && <div className={`truncate text-[13px] leading-4 ${light ? "text-[#6E6E73]" : "text-[rgba(235,235,245,.6)]"}`}>{sub}</div>}</div>}
@@ -69,7 +69,7 @@ export function PushScroll({ children, head, at = 160, dark, left, right, right2
     </div>
     <IosScroll ref={ref} page>
       {head}
-      <div ref={sentinelRef} data-ios-scroll-sentinel aria-hidden style={{ height: 1, marginTop: Math.max(0, at - 48) }} />
+      <div aria-hidden className="relative h-0"><div ref={sentinelRef} data-ios-scroll-sentinel className="absolute inset-x-0" style={{ top: Math.max(0, at - 48), height: 1 }} /></div>
       {children}
       {!noFoot && <div aria-hidden style={{ height: "var(--page-bottom)" }} />}
     </IosScroll>
