@@ -11,6 +11,18 @@ export type Chantier = {
   address: string | null; lat: number | null; lng: number | null; start_date: string | null; end_date: string | null
   status: ChStatus; progress_override: number | null; notes: string | null; devis_id: string | null; created_at?: string; updated_at?: string
 }
+/** Palette couleur salarié (identique à l’Agenda), stable par id dans la liste. */
+export const EMP_C = ["#0A84FF", "#30D158", "#FF9F0A", "#FF375F", "#BF5AF2", "#64D2FF", "#FFD60A"] as const
+const empIdx = (emps: Employe[], id?: string | null) => {
+  if (!id) return -1
+  const i = emps.findIndex(e => e.id === id)
+  if (i >= 0) return i
+  let h = 0
+  for (let j = 0; j < id.length; j++) h = (h * 31 + id.charCodeAt(j)) >>> 0
+  return h % EMP_C.length
+}
+export const empColor = (emps: Employe[], id?: string | null) => empIdx(emps, id) < 0 ? "#8E8E93" : EMP_C[empIdx(emps, id) % EMP_C.length]
+
 export type Employe = { id: string; first_name: string; last_name: string | null; role: string | null; phone: string | null; photo_path: string | null
   /* update65 (migration 20261121_12, facultatif tant qu'elle n'est pas appliquée) */
   email?: string | null; hired_on?: string | null; access_role?: AccessRole | null; invite_status?: "pending" | "accepted" | null; invited_at?: string | null; created_at?: string | null }

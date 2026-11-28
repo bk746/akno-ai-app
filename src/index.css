@@ -496,3 +496,5 @@ button, a, [role="button"], [role="tab"], [data-press], [data-hit], [data-qa], [
 .nav-dark [data-bar-pill] [data-tab][aria-current=page]{color:#fff!important}
 .nav-dark [data-tab-pill]{background:rgba(255,255,255,.14)!important}
 .nav-dark [data-mobile-nav-fade]{opacity:0}
+/* Chantiers (carte Plans) : pas de bande blanche sous la barre d'onglets ; la carte va jusqu'en bas */
+.nav-ch-map [data-mobile-nav-fade]{opacity:0!important}

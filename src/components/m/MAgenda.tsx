@@ -7,7 +7,7 @@ import { motion } from "motion/react"
 import { Check, ChevronDown, MapPin, Phone, Users } from "lucide-react"
 import type { Ev } from "../../lib/store"
 import { addDays } from "../../lib/store"
-import { loadChantiers, teamOf, useChantiers, type Employe } from "../../lib/chantiers"
+import { EMP_C, empColor, loadChantiers, teamOf, useChantiers, type Employe } from "../../lib/chantiers"
 import { effectiveStatus } from "../../lib/chantierCalc"
 import { EmpAvatar } from "../chantiers/parts"
 import IosSheet from "../nav/IosSheet"
@@ -28,17 +28,7 @@ export const monOf = (x: string) => addDays(x, -((dd(x).getDay() + 6) % 7))
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 export const addMonth = (x: string, n: number) => { const d = dd(x); const t = new Date(d.getFullYear(), d.getMonth() + n, 1, 12); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d.getDate(), last)); return iso(t) }
 export const dayLong = (x: string) => { const d = dd(x); return `${LONG[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS_L[d.getMonth()]}` }
-/** couleurs salarié · palette système iOS, stable par id */
-export const EMP_C = ["#0A84FF", "#30D158", "#FF9F0A", "#FF375F", "#BF5AF2", "#64D2FF", "#FFD60A"]
-const empIdx = (emps: Employe[], id?: string | null) => {
-  if (!id) return -1
-  const i = emps.findIndex(e => e.id === id)
-  if (i >= 0) return i
-  let h = 0
-  for (let j = 0; j < id.length; j++) h = (h * 31 + id.charCodeAt(j)) >>> 0
-  return h % EMP_C.length
-}
-export const empColor = (emps: Employe[], id?: string | null) => empIdx(emps, id) < 0 ? "#8E8E93" : EMP_C[empIdx(emps, id) % EMP_C.length]
+export { EMP_C, empColor }
 const empFill = (c: string) => { const n = c.replace("#", ""); const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16); return `rgba(${r},${g},${b},.18)` }
 const ov = (a: Ev, b: Ev) => a.start < b.start + b.dur && b.start < a.start + a.dur
 type Lay = { e: Ev; col: number; n: number }

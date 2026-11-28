@@ -45,6 +45,11 @@ export default function ChantiersPage({ me, clients }: { me: ReactNode; clients:
 
   const [hist, setHist] = useState(false)
   useEffect(() => { void loadChantiers() }, [])
+  useEffect(() => {
+    if (desk) return
+    document.documentElement.classList.add("nav-ch-map")
+    return () => document.documentElement.classList.remove("nav-ch-map")
+  }, [desk])
   // « + » → Nouveau chantier (depuis n'importe quelle page)
   useEffect(() => { if (takeNewRequest()) setForm({}); const f = () => { if (takeNewRequest()) setForm({}) }; addEventListener("akno-chantier-new", f); return () => removeEventListener("akno-chantier-new", f) }, [])
 
@@ -229,7 +234,7 @@ export default function ChantiersPage({ me, clients }: { me: ReactNode; clients:
 
   /* ---------- mobile ---------- */
   const fromHist = (id: string) => { setHist(false); setDraft(null); if (filter !== "all") setFilterS("all"); setSel(id); setTimeout(() => { const c = chState().rows.find(x => x.id === id); setSheet(true); flyTo(c, { open: true }); scrollToId(id) }, 320) }
-  return <div className="relative min-h-0 flex-1 overflow-hidden overscroll-none bg-[#0b0d0c]">
+  return <div className="relative min-h-0 flex-1 overflow-hidden overscroll-none">
     {mapEl}
     <AnimatePresence>{hist && <ChHistory key="hist" rows={all} onPick={fromHist} onClose={() => setHist(false)} onNew={st.missing ? undefined : () => { setHist(false); setForm({}) }} amount={c => { const d = c.devis_id ? s.devis.find(x => x.id === c.devis_id) : null; return d ? d.amount : null }} />}</AnimatePresence>
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[170px] bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
@@ -245,7 +250,7 @@ export default function ChantiersPage({ me, clients }: { me: ReactNode; clients:
     </header>
     <div className="pointer-events-none absolute right-4 z-20" style={{ top: "calc(var(--sat) + 104px)" }}>{ctrlsL}</div>
 
-    <AnimatePresence>{!sheet && <motion.div key="bottom" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ type: "spring", stiffness: 380, damping: 36 }} className="akno-light ak-on-grey kb-hide data-ch-peek pointer-events-none absolute inset-x-0 z-20 flex flex-col" style={{ bottom: NAV }}>
+    <AnimatePresence>{!sheet && <motion.div key="bottom" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ type: "spring", stiffness: 380, damping: 36 }} className="kb-hide data-ch-peek pointer-events-none absolute inset-x-0 z-20 flex flex-col" style={{ bottom: NAV }}>
       <div className="flex items-end justify-between px-4 pb-2.5">{attribution}</div>
       <AnimatePresence mode="popLayout" initial={false}>
         {draft ? <div key="dr" className="px-4">{draftCard}</div>
@@ -254,7 +259,7 @@ export default function ChantiersPage({ me, clients }: { me: ReactNode; clients:
               <div ref={sc} className="ch-carousel pointer-events-auto flex snap-x snap-mandatory snap-always gap-2.5 overflow-x-auto scroll-smooth px-4" style={{ touchAction: "pan-x" }} aria-roledescription="carrousel" aria-label="Chantiers">
                 {list.map((c, i) => <motion.div key={c.id} data-ch={c.id} aria-roledescription="diapositive" aria-label={`${i + 1} sur ${list.length}`} className="w-full shrink-0 snap-center snap-always py-1"
                   onPanEnd={(_, p) => { if (p.offset.y < -36 && Math.abs(p.offset.y) > Math.abs(p.offset.x) * 1.2) openSheet(c.id) }}>
-                  <ChCardL c={c} team={team(c)} onOpen={() => openSheet(c.id)} />
+                  <ChCardL c={c} team={team(c)} emps={st.employes} onOpen={() => openSheet(c.id)} />
                 </motion.div>)}
               </div>
               {list.length > 1 && <div className="flex justify-center gap-1.5 pt-2" aria-hidden>{list.slice(0, 12).map(c => <motion.span key={c.id} layout className="h-1.5 rounded-full shadow-[0_1px_3px_rgba(0,0,0,.5)]" animate={{ width: c.id === sel ? 16 : 6, backgroundColor: c.id === sel ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.5)" }} transition={{ type: "spring", stiffness: 500, damping: 36 }} />)}</div>}
