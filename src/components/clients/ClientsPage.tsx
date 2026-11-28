@@ -19,7 +19,7 @@ import { dueOf, refreshFactures, useFacturesLite } from "../../lib/facturesLite"
 import { useProfile } from "../../lib/profile"
 import { itineraryUrl } from "../../lib/geo"
 import { STATUS_COLOR, STATUS_LABEL, effectiveStatus, progressPct, rangeLabel, todayISO, untilLabel } from "../../lib/chantierCalc"
-import { FILTERS, KIND_LABEL, addrLines, buildDirectory, caTotal, chantiersCount, clientColor, currentSite, documents, ficheKey, histDate, history as buildHistory, initials, matchFilter, matchQuery, phoneKey, statusOf, summary, type Client, type Filter, type HKind } from "../../lib/clientsCalc"
+import { CONTACTS_AVATAR_GRADIENT, FILTERS, KIND_LABEL, addrLines, buildDirectory, caTotal, chantiersCount, currentSite, documents, ficheKey, histDate, history as buildHistory, initials, matchFilter, matchQuery, phoneKey, statusOf, summary, type Client, type Filter, type HKind } from "../../lib/clientsCalc"
 
 const NAV = "var(--page-bottom)"
 const PUSH = { type: "spring" as const, stiffness: 420, damping: 40, mass: .9 }
@@ -29,13 +29,13 @@ export const eur0 = (n: number) => `${Math.round(n).toLocaleString("fr-FR").repl
 const Head = ({ t, n, r }: { t: string; n?: number; r?: ReactNode }) => <div className="mb-2 mt-6 flex items-center justify-between px-1"><h2 className="text-[17px] font-semibold tracking-[-0.02em] text-white">{t}</h2>{r ?? (n != null && <span className="text-[15px] font-medium tabular-nums text-white/45">{n}</span>)}</div>
 const Dot = ({ c }: { c: string }) => <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: c }} />
 export const ClientAv = ({ c, size = 36 }: { c: Pick<Client, "name" | "kind">; size?: number }) => <span aria-hidden className={`flex shrink-0 select-none items-center justify-center font-semibold text-white ${c.kind === "particulier" ? "rounded-full" : "rounded-[30%]"}`}
-  style={{ width: size, height: size, fontSize: size * .36, background: clientColor(c.name) }}>{initials(c.name)}</span>
+  style={{ width: size, height: size, fontSize: size * .36, background: CONTACTS_AVATAR_GRADIENT }}>{initials(c.name)}</span>
 
 const letterOf = (n: string) => { const c = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim()[0]?.toUpperCase() || "#"; return /[A-Z]/.test(c) ? c : "#" }
 
-function ClientsListM({ q, setQ, ready, list, shown, today, s0, cs, onAdd, onOpen, onSub }: {
+function ClientsListM({ q, setQ, ready, list, shown, today, s0, cs, onAdd, onOpen }: {
   q: string; setQ: (v: string) => void; ready: boolean; list: Client[]; shown: Client[]; today: string; s0: ReturnType<typeof useC>["s"]
-  cs: { missing: boolean }; onAdd: () => void; onOpen: (c: Client) => void; onSub: (c: Client) => string
+  cs: { missing: boolean }; onAdd: () => void; onOpen: (c: Client) => void
 }) {
   const { go } = useC(), reduce = useReducedMotion(), scrollRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
@@ -85,11 +85,11 @@ function ClientsListM({ q, setQ, ready, list, shown, today, s0, cs, onAdd, onOpe
       <div ref={sentinelRef} data-ios-scroll-sentinel aria-hidden />
       {!ready ? <p className="px-4 py-8 text-[15px] text-[#6E6E73]">Chargement…</p> : !shown.length ? <p className="px-4 py-12 text-center text-[15px] leading-[21px] text-[#6E6E73]">{q ? `Aucun client pour « ${q} »` : !list.length ? "Les clients de vos devis et de vos appels apparaissent ici tout seuls. Touchez + pour en ajouter un." : "Aucun client pour l'instant."}</p> : <>
         {groups.map(([l, rows]) => <section key={l}>
-          <motion.div id={`cl-l-${l}`} className="sticky top-0 z-10 bg-[#F2F2F7] px-4 py-1.5 text-[13px] font-semibold leading-4 text-[#6E6E73] shadow-[inset_0_-0.5px_0_rgba(60,60,67,.12)]">{l}</motion.div>
+          <motion.div id={`cl-l-${l}`} className="sticky top-0 z-10 bg-[#fff] px-4 py-1.5 text-[13px] font-semibold leading-4 text-[#6E6E73] shadow-[inset_0_-0.5px_0_rgba(60,60,67,.12)]">{l}</motion.div>
           {rows.map((c, i) => <div key={c.key} className="ios-list-row ios-list-row--52 relative">
             <button type="button" onClick={() => { void hapticTap(); onOpen(c) }} aria-label={c.name} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left active:bg-black/[.04] [-webkit-tap-highlight-color:transparent]">
-              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold text-white" style={{ background: clientColor(c.name) }}>{initials(c.name)}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-normal leading-[22px] text-[#000]">{c.name}</span><span className="block truncate text-[14px] leading-[19px] text-[#6E6E73]">{onSub(c)}</span></span>
+              <ClientAv c={c} size={40} />
+              <span className="min-w-0 flex-1 truncate text-[17px] font-normal leading-[22px] text-[#000]">{c.name}</span>
               {rappel(c) && <span className="shrink-0 rounded-md bg-[#FF3B30]/12 px-2 py-0.5 text-[11px] font-semibold leading-[14px] text-[#FF3B30]">À rappeler</span>}
             </button>
             {i < rows.length - 1 && <span aria-hidden className="absolute bottom-0 left-[68px] right-0 h-[.5px] bg-[rgba(60,60,67,.16)]" />}
@@ -202,19 +202,9 @@ export default function ClientsPage({ head }: { head?: ReactNode }) {
   </div>
 
   if (!desk) {
-    const subOf = (c: Client) => {
-      const lateF = c.factures.find(f => f.due > 0 && !!f.numero && (f.statut === "emise" || f.statut === "envoyee") && !!(f as { date_echeance?: string | null }).date_echeance && String((f as { date_echeance?: string | null }).date_echeance) < today)
-      if (lateF) return `${(lateF as { objet?: string | null }).objet || "Facture"} · facture en retard`
-      const cb = s0.calls.find(x => x.callback && ficheKey(x.name) === c.key)
-      if (cb) return `${cb.tag || cb.topic || "appel"} · à rappeler`
-      const on = c.chantiers.find(x => effectiveStatus(x, today) === "in_progress"); if (on) return `${on.title} · chantier en cours`
-      const up = c.chantiers.find(x => effectiveStatus(x, today) === "upcoming"); if (up) return `${up.title} · chantier à venir`
-      const dv = [...c.devis].sort((a, b) => b.num - a.num)[0]; if (dv) return `${dv.objet || "Devis"} · ${dv.status === "val" ? "signé" : dv.status === "brouillon" ? "brouillon" : dv.status === "ref" ? "refusé" : "envoyé"}`
-      return c.city || c.phone || (c.kind === "pro" ? "Professionnel" : "—")
-    }
     const openM = (c: Client) => modal({ kind: "client", data: { name: c.name } })
     return <>
-      <ClientsListM q={q} setQ={setQ} ready={ready} list={list} shown={mobileShown} today={today} s0={s0} cs={cs} onAdd={() => setForm({ c: null })} onOpen={openM} onSub={subOf} />
+      <ClientsListM q={q} setQ={setQ} ready={ready} list={list} shown={mobileShown} today={today} s0={s0} cs={cs} onAdd={() => setForm({ c: null })} onOpen={openM} />
       <AnimatePresence>{form && <ClientForm key="cf" initial={form.c} seed={form.seed} directory={list} desk={desk} onClose={() => setForm(null)} onOpen={k => { const c = list.find(x => x.key === k); if (c) openM(c) }} onSaved={() => { /* */ }} onDeleted={() => { /* */ }} />}</AnimatePresence>
     </>
   }

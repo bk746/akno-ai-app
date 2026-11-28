@@ -43,6 +43,8 @@ export function initials(name: string) {
   return ((w[0]?.[0] || "") + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] || "")).toUpperCase() || "?"
 }
 
+/** Dégradé avatar style Contacts iOS (liste + fiche client). */
+export const CONTACTS_AVATAR_GRADIENT = "linear-gradient(180deg, #A1A1A6 0%, #8E8E93 100%)"
 const AV_C = ["#0A84FF", "#30D158", "#FF9F0A", "#FF375F", "#BF5AF2", "#64D2FF", "#FFD60A"] as const
 /** Couleur d'avatar stable pour un nom / numéro de client. */
 export function clientColor(name: string) {

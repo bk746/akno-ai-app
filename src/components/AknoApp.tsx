@@ -75,8 +75,7 @@ import { DocRow, StDot, BigEur, eurM, frShort, MO_L, type StT } from "./m/DocRow
 import { MListPage, PushLayer } from "./m/MPage"
 import SignSheet from "./m/SignSheet"
 import { AgDay, AgWeek, AgMonth, AgTeam, TeamPill, TeamFilterSheet, useAgendaM, addMonth, TODAY_M, dayLong, MONTHS_L, monOf as agMonOf } from "./m/MAgenda"
-import { FicheShell, KV as MKV, LSec, LCard, DocLine, Timeline, useClientFactures, requestEditClient, type FAct, type CFact } from "./m/Fiche"
-import { clientColor } from "../lib/clientsCalc"
+import { ContactsAvatar, FicheShell, KV as MKV, LSec, LCard, DocLine, HistTimeline, useClientFactures, requestEditClient, type FAct, type CFact } from "./m/Fiche"
 import { chantiersOfClient } from "./chantiers/ClientChantiers"
 import { STATUS_COLOR, STATUS_LABEL, effectiveStatus, progressPct, rangeLabel } from "../lib/chantierCalc"
 import { SatThumb } from "./SatThumb"
@@ -1252,28 +1251,32 @@ function MFiche({ nm, call, calls, playable, devis, evs, rels, fiche, ficheOk, r
     { I: Navigation, l: "Itinéraire", href: addr ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}` : undefined, ext: true, dis: !addr }, { I: FileText, l: genBusy ? "…" : "Devis", on: onDevis, dis: genBusy }]
   const status = call?.callback ? <span className="font-medium text-[#FF3B30]">À rappeler{call.urgent ? " · urgent" : call.rappelAt ? ` · ${call.rappelAt}` : ""}</span>
     : !call?.callback && /^À rappeler/i.test(String(st[0])) ? <span className="font-medium text-[#FF3B30]">{st[0]}</span>
-    : <span className="text-[#6E6E73]">{st[0]}</span>
-  const avLabel = !known && (unknownName || phoneAsName) ? (phoneAsName && unknownName ? "+" : initials(title)) : initials(title)
-  const avatar = <span className="flex h-24 w-24 items-center justify-center rounded-full text-[36px] font-semibold tracking-[-0.01em] text-white shadow-[0_4px_16px_rgba(0,0,0,.12)]" style={{ background: clientColor(title) }}>{avLabel}</span>
+    : st[0] !== "Client" ? <span className="text-[#6E6E73]">{st[0]}</span> : null
+  const avatar = <ContactsAvatar name={title} size={96} />
   const when = (x: Call) => `${x.day || "Aujourd'hui"}, ${x.time}${x.dur ? ` · ${x.dur}` : ""}`
   const addClient = () => { close(); requestNewClient({ name: unknownName || phoneAsName ? "" : nm, phone: raw, addr: addr || undefined, email: email || undefined, origine: "appel" }); go("cl") }
   const today = new Date().toISOString().slice(0, 10)
   const fLate = (f: CFact) => f.type !== "avoir" && (f.statut === "emise" || f.statut === "envoyee") && !!f.date_echeance && f.date_echeance < today
   const dvSt = (d: Devis) => d.status === "val" ? <StDot t="blue">Signé</StDot> : d.status === "ref" ? <StDot t="red">Refusé</StDot> : d.status === "brouillon" || d.status === "aval" ? <StDot t="draft">Brouillon</StDot> : <StDot t="grey">{ST[d.status][0]}</StDot>
-  const hist = [...calls.map((x: Call) => ({ t: `Appel · ${x.tag || x.topic}`, w: when(x), hot: false })), ...evs.map((e: Ev) => ({ t: `RDV · ${e.topic}`, w: `${fmtD(e.date)} · ${hh(e.start)}` })),
-    ...rels.map((r: any) => ({ t: `${r.type} · ${r.canal}`, w: `${r.date} · ${RS[r.status as keyof typeof RS][0]}` })), ...devis.map((d: Devis) => ({ t: `Devis N° ${d.num} · ${eur(d.amount)}`, w: ST[d.status][0] })),
-    ...(facts || []).map(f => ({ t: `Facture ${f.numero || "(brouillon)"} · ${e2(Number(f.total_ttc))}`, w: f.date_emission ? new Date(f.date_emission + "T12:00:00").toLocaleDateString("fr-FR") : "Non émise" }))].map((h, i) => ({ ...h, hot: i === 0 }))
+  const hist = [
+    ...calls.map((x: Call) => ({ I: Phone, t: `Appel · ${x.tag || x.topic}`, d: when(x) })),
+    ...evs.map((e: Ev) => ({ I: CalendarDays, t: `RDV · ${e.topic}`, d: `${fmtD(e.date)} · ${hh(e.start)}` })),
+    ...rels.map((r: any) => ({ I: Send, t: `${r.type} · ${r.canal}`, d: `${r.date} · ${RS[r.status as keyof typeof RS][0]}` })),
+    ...devis.map((d: Devis) => ({ I: FileText, t: `Devis N° ${d.num}`, d: `${ST[d.status][0]} · ${eur(d.amount)}` })),
+    ...(facts || []).filter(f => f.statut === "payee").map(f => ({ I: CreditCard, t: `Paiement · ${f.numero || "facture"}`, d: f.date_emission ? new Date(f.date_emission + "T12:00:00").toLocaleDateString("fr-FR") : "—" })),
+    ...(facts || []).filter(f => f.statut !== "payee").map(f => ({ I: Receipt, t: `Facture ${f.numero || "(brouillon)"}`, d: `${e2(Number(f.total_ttc))} · ${f.date_emission ? new Date(f.date_emission + "T12:00:00").toLocaleDateString("fr-FR") : "Non émise"}` })),
+  ]
   const editor = edit > 0 && <div className="akno-light"><FicheEditor key={edit} startEdit name={nm} fiche={fiche} available={ficheOk} defaults={{ phone: ph, email, addr }} onSaved={() => { reloadFiche(); void loadClients(); setEdit(0) }} onCancel={() => setEdit(0)} /></div>
   const player = playable && <div className="mt-3"><CallInline call={playable} onMic={() => { close(); setChat(true) }} /></div>
   const notes = fiche?.notes || ""
-  const histV = hist.length ? <Timeline items={hist} /> : <p className="text-[15px] text-[#6E6E73]">Aucun historique pour l'instant.</p>
+  const histV = hist.length ? <HistTimeline items={hist} /> : <p className="text-[15px] text-[#6E6E73]">Aucun historique pour l'instant.</p>
   const lastCall = call || calls[0]
   const showAdd = (seed || linked || call) && !known
   return <PushLayer onClose={close} label={`Fiche de ${title}`} bg="#F2F2F7">
     <FicheShell name={title} status={status} avatar={avatar} acts={acts} tab={tab} onTab={setTab} onBack={close} onEdit={() => { setTab("det"); if (known) { close(); requestEditClient(nm); go("cl") } else setEdit(x => x + 1) }}>
       {genErr && <div className="mb-3 text-[13px] text-[#FF3B30]">{genErr}</div>}
-      {editor ? editor : tab === "hist" ? <div className="pt-5">{histV}</div> : <>
-        {lastCall && <><LSec first t="Dernier appel" /><LCard className="px-[18px] py-4">
+      {editor ? editor : tab === "hist" ? histV : <>
+        {lastCall && <><LSec first t="Dernier appel" /><LCard className="px-0 py-0">
           <div className="flex items-baseline justify-between gap-2"><span className="truncate text-[17px] font-medium leading-[22px] text-[#000]">{lastCall.besoin || lastCall.topic || "Appel"}</span><span className="shrink-0 text-[13px] text-[#6E6E73]">{when(lastCall)}</span></div>
           {(lastCall.note || lastCall.besoin) && <p className="mt-2 text-[15px] leading-[21px] text-[#3C3C43]">{lastCall.note || lastCall.besoin}</p>}
           {player}

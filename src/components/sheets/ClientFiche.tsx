@@ -1,5 +1,6 @@
 /* update61 · Fiche client complète : coordonnées modifiables, SIREN (client pro), notes privées (table client_fiches)
-   et factures du client (table factures). Les appels, enregistrements, devis et RDV restent affichés par la fiche existante. */
+   et factures du client (table factures). Les appels, enregistrements, devis et RDV restent affichés par la fiche existante.
+   Présentation mobile style Contacts iOS : composants dans ../m/Fiche.tsx (FicheShell, ContactsAvatar…). */
 import { useEffect, useState } from "react"
 import { NotebookPen, Pencil, Receipt } from "lucide-react"
 import { Btn, Chip, F, GREEN, AMBER, GREY, RED, inp, tx } from "../ui"

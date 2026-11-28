@@ -18,6 +18,20 @@ export function BackBtn({ on, dark, label = "Retour", className = "" }: { on: ()
     <ChevronLeft size={22} strokeWidth={2} className="-ml-0.5" />
   </motion.button>
 }
+/** Retour texte bleu (fiche Contacts), sans capsule. */
+export function TextBack({ on, label = "Retour" }: { on: () => void; label?: string }) {
+  const dismiss = useContext(PushCloseCtx)
+  return <motion.button type="button" aria-label={label} whileTap={{ scale: .95 }} onClick={() => { void hapticTap(); (dismiss || on)() }}
+    className="flex h-11 min-w-11 items-center justify-start pl-0.5 text-[#0A84FF] [-webkit-tap-highlight-color:transparent]">
+    <ChevronLeft size={24} strokeWidth={2.25} className="-ml-0.5" />
+  </motion.button>
+}
+/** Action texte bleue (« Modifier »), sans capsule. */
+export function TextAction({ children, on, label }: { children: ReactNode; on: () => void; label?: string }) {
+  return <motion.button type="button" aria-label={label} whileTap={{ scale: .95 }} onClick={() => { void hapticTap(); on() }}
+    className="flex h-11 shrink-0 items-center px-2 text-[17px] font-normal text-[#0A84FF] [-webkit-tap-highlight-color:transparent]">{children}</motion.button>
+}
+
 /** bouton texte en verre (« Modifier », « Terminé ») */
 export function GlassBtn({ children, on, dark, label }: { children: ReactNode; on: () => void; dark?: boolean; label?: string }) {
   return <motion.button type="button" aria-label={label} whileTap={{ scale: .94 }} onClick={() => { void hapticTap(); on() }}
@@ -42,8 +56,8 @@ export function PushScroll({ children, head, at = 160, dark, left, right, right2
   const light = dark === false
   return <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={headBarRef} data-ios-scroll-header className="sticky top-0 z-[60] shrink-0 pointer-events-none" style={{ paddingTop: padTop || (dark ? "max(calc(var(--sat) + 5px), 6px)" : "max(calc(var(--sat) + 2px), 8px)") }}>
-      {light && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-[rgba(255,255,255,.88)] backdrop-blur-[20px] backdrop-saturate-150" style={{ height: "env(safe-area-inset-top, var(--sat, 0px))" }} />}
-      <div data-scroll-bar aria-hidden className={`absolute inset-0 ${light ? "border-b border-[rgba(60,60,67,.16)] bg-[rgba(255,255,255,.86)] backdrop-blur-[20px] backdrop-saturate-150" : "bg-[#000]"}`} />
+      {light && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" style={{ height: "env(safe-area-inset-top, var(--sat, 0px))" }} />}
+      <div data-scroll-bar aria-hidden className={`absolute inset-0 ${light ? "border-b border-[rgba(60,60,67,.12)] bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" : "bg-[#000]"}`} />
       <div className={`relative flex h-[52px] items-center justify-between pb-1 ${dark ? "px-5" : "px-3"}`}>
         <span className="pointer-events-auto">{left}</span>
         {title && <div data-inline-title className="absolute inset-x-20 text-center"><div className={`truncate text-[17px] font-semibold leading-[22px] ${light ? "text-[#000]" : "text-[#fff]"}`}>{title}</div>{sub && <div className={`truncate text-[13px] leading-4 ${light ? "text-[#6E6E73]" : "text-[rgba(235,235,245,.6)]"}`}>{sub}</div>}</div>}
