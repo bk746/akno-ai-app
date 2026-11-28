@@ -56,7 +56,7 @@ const FacturesSheet = lazyPage(() => import("./sheets/FacturesSheet")) // update
 const ChantiersPage = lazyPage(() => import("./chantiers/ChantiersPage"))
 const EquipePage = lazyPage(() => import("./equipe/EquipePage")) // update65
 const ClientsPage = lazyPage(() => import("./clients/ClientsPage")) // update66
-import { loadChantiers, requestNewChantier, requestOpenChantier, useChantiers } from "../lib/chantiers"
+import { loadChantiers, requestNewChantier, requestOpenChantier, teamOf, useChantiers } from "../lib/chantiers"
 import { clientsState, loadClients, requestNewClient, requestOpenClient, useClients } from "../lib/clients"
 // update57 · configurateur « Ma réceptionniste » (chargé à la demande)
 const ReceptionnisteStudio = lazyPage(() => import("./reception/ReceptionnisteStudio"))
@@ -74,7 +74,7 @@ import MobileNav, { type CreateKind } from "./nav/MobileNav"
 import { DocRow, StDot, BigEur, eurM, frShort, MO_L, type StT } from "./m/DocRow"
 import { MListPage, PushLayer } from "./m/MPage"
 import SignSheet from "./m/SignSheet"
-import { AgDay, AgWeek, AgMonth, AgTeam, TeamPill, TeamFilterSheet, useAgendaM, addMonth } from "./m/MAgenda"
+import { AgDay, AgWeek, AgMonth, AgTeam, TeamPill, TeamFilterSheet, useAgendaM, addMonth, TODAY_M, dayLong, MONTHS_L, monOf as agMonOf } from "./m/MAgenda"
 import { FicheShell, DBlk, DRow, KV as MKV, LSec, LCard, DocLine, CallLine, Timeline, useClientFactures, requestEditClient, type FAct, type CFact } from "./m/Fiche"
 import { chantiersOfClient } from "./chantiers/ClientChantiers"
 import { STATUS_COLOR, STATUS_LABEL, effectiveStatus, progressPct, rangeLabel } from "../lib/chantierCalc"
@@ -574,24 +574,43 @@ function AgCal() {
   return <section className="relative z-0 min-w-0" data-cal-section style={{ transform: "none" }}><div className="mb-3 flex h-6 items-center justify-between px-1"><h2 className={tx.title}>Calendrier</h2></div><div className={`relative z-0 rounded-[24px] bg-[#141416] p-4 ${v === "a" ? "overflow-visible" : ""}`}>{head}{strip}{view}</div></section>
 }
 /* passe 2 · Agenda mobile fidèle aux maquettes 03-Agenda (Jour / Semaine / Mois / Équipe + filtre salarié) */
+const agViewSwap = { initial: { opacity: 0, x: 14 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: 14 }, transition: TAB }
 function AgM() {
-  const { s, modal, q, go } = useC(), g = useAgendaM(), { v, cur } = g
-  const from = addDays(v === "m" ? `${cur.slice(0, 7)}-01` : monOf(cur), -7), to = addDays(v === "m" ? `${cur.slice(0, 7)}-28` : monOf(cur), 42)
+  const { s, modal, q, go } = useC(), g = useAgendaM(), { v, cur } = g, chS = useChantiers(), reduce = useReducedMotion()
+  const from = addDays(v === "m" ? `${cur.slice(0, 7)}-01` : agMonOf(cur), -7), to = addDays(v === "m" ? `${cur.slice(0, 7)}-28` : agMonOf(cur), 42)
   const all = attachTravel(expandForGrid(expandRecurring(s.events.filter(e => match(q, e.name, e.topic)), from, to)))
   const evs = all.filter(g.filt)
-  const mon = monOf(TODAY), wkN = evs.filter(e => e.date >= mon && e.date <= addDays(mon, 6) && e.kind !== "absence").length
-  const a = dd(mon), b = dd(addDays(mon, 4))
+  const wkFrom = agMonOf(cur), wkTo = addDays(wkFrom, 6)
+  const mo0 = `${cur.slice(0, 7)}-01`
+  const moLast = iso(new Date(dd(cur).getFullYear(), dd(cur).getMonth() + 1, 0, 12))
+  const capMo = (w: string) => w[0].toUpperCase() + w.slice(1)
+  const dayN = evs.filter(e => e.date === cur && e.kind !== "absence").length
+  const wkN = evs.filter(e => e.date >= wkFrom && e.date <= wkTo && e.kind !== "absence").length
+  const moN = evs.filter(e => e.date >= mo0 && e.date <= moLast && e.kind !== "absence").length
+  const fieldN = useMemo(() => {
+    const ids = new Set<string>()
+    chS.rows.filter(c => effectiveStatus(c, TODAY_M) === "in_progress").forEach(c => teamOf(c.id, chS).forEach(e => ids.add(e.id)))
+    return ids.size
+  }, [chS.rows, chS.links, chS.employes]) // eslint-disable-line react-hooks/exhaustive-deps
+  const a = dd(wkFrom), b = dd(wkTo)
+  const hero = v === "j" ? { label: cur === TODAY_M ? "Aujourd'hui" : dayLong(cur), fig: dayN, sub: `rendez-vous${cur === TODAY_M ? " aujourd'hui" : ""}` }
+    : v === "s" ? { label: `Semaine du ${a.getDate()}${a.getMonth() !== b.getMonth() ? ` ${MONTHS[a.getMonth()]}` : ""} au ${b.getDate()} ${MONTHS[b.getMonth()]}`, fig: wkN, sub: "rendez-vous cette semaine" }
+    : v === "m" ? { label: `${capMo(MONTHS_L[dd(cur).getMonth()])} ${dd(cur).getFullYear()}`, fig: moN, sub: "rendez-vous ce mois-ci" }
+    : { label: dayLong(TODAY_M), fig: fieldN, sub: "salariés sur le terrain aujourd'hui" }
   const onEv = (e: Ev) => modal({ kind: "ev", data: e }), onSlot = (d: string, h: number) => modal({ kind: "rdv", data: { date: d, start: h } })
+  const goDay = (d: string) => { g.setCur(d); g.setV("j") }
   const pill = <TeamPill sel={g.sel} emps={g.emps} onOpen={() => g.setPick(true)} />
-  const body = v === "j" ? <AgDay cur={cur} evs={evs} onEv={onEv} onPick={g.setCur} onMove={n => g.setCur(x => addDays(x, n))} pill={pill} onNew={() => modal({ kind: "rdv", data: { date: cur } })} />
+  const body = v === "j" ? <AgDay cur={cur} evs={evs} emps={g.emps} onEv={onEv} onPick={g.setCur} onMove={n => g.setCur(x => addDays(x, n))} pill={pill} onNew={() => modal({ kind: "rdv", data: { date: cur } })} />
     : v === "s" ? <AgWeek cur={cur} evs={evs} emps={g.emps} onEv={onEv} onSlot={onSlot} onMove={n => g.setCur(x => addDays(x, n))} pill={pill} />
-    : v === "m" ? <AgMonth cur={cur} evs={evs} onEv={onEv} onPick={g.setCur} onMove={n => g.setCur(x => addMonth(x, n))} pill={pill} />
-    : <AgTeam cur={cur} evs={all} emps={g.sel ? g.emps.filter(e => g.sel!.includes(e.id)) : g.emps} onEv={onEv} />
+    : v === "m" ? <AgMonth cur={cur} evs={evs} emps={g.emps} onEv={onEv} onPick={goDay} onMove={n => g.setCur(x => addMonth(x, n))} pill={pill} />
+    : <AgTeam cur={TODAY_M} evs={all} emps={g.sel ? g.emps.filter(e => g.sel!.includes(e.id)) : g.emps} onEv={onEv} pill={pill} />
   return <>
-    <Shell k="ag" midBelowHero heroPt={24} noHero={v !== "j"} label={`Semaine du ${a.getDate()}${a.getMonth() !== b.getMonth() ? ` ${MONTHS[a.getMonth()]}` : ""} au ${b.getDate()} ${MONTHS[b.getMonth()]}`} fig={wkN} sub={`rendez-vous cette semaine`}
-      mcaps={[{ I: Plus, label: "Nouveau rendez-vous", on: () => modal({ kind: "rdv", data: { date: cur } }) }, { I: RotateCcw, label: "Aujourd'hui", on: () => g.setCur(TODAY) }, { I: MoreHorizontal, label: "Réglages", on: () => go("set") }]}
+    <Shell k="ag" midBelowHero heroPt={24} label={hero.label} fig={hero.fig} sub={hero.sub}
+      mcaps={[{ I: Plus, label: "Nouveau rendez-vous", on: () => modal({ kind: "rdv", data: { date: cur } }) }, { I: RotateCcw, label: "Aujourd'hui", on: () => { g.setCur(TODAY_M); if (v === "m") g.setV("j") } }, { I: MoreHorizontal, label: "Réglages", on: () => go("set") }]}
       mid={<Segmented label="Vue de l'agenda" layoutId="ag-seg" value={v} onPick={g.setV} items={[["j", "Jour"], ["s", "Semaine"], ["m", "Mois"], ["e", "Équipe"]]} />} actions={[]}>
-      <div data-ag-view={v}>{body}</div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={v} data-ag-view={v} {...(reduce ? { initial: false, animate: { opacity: 1 }, exit: { opacity: 0 } } : agViewSwap)}>{body}</motion.div>
+      </AnimatePresence>
     </Shell>
     <AnimatePresence>{g.pick && <TeamFilterSheet key="tf" emps={g.emps} sel={g.sel} onClose={() => g.setPick(false)} onDone={x => { g.setSel(x); g.setPick(false) }} />}</AnimatePresence>
   </>
