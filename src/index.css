@@ -179,11 +179,11 @@ html,body{overflow:hidden;overscroll-behavior:none}
    de var(--sat), uniquement en standalone (Safari in-app inchangé). */
 :root{--ios-stand-shift:0px}
 @media (display-mode: standalone){
-  :root{--ios-stand-shift:var(--sat)}
+  :root{--ios-stand-shift:var(--sat);--pwa-nav-bottom:calc(env(safe-area-inset-bottom,0px) + 8px);--pwa-nav-fade-h:calc(env(safe-area-inset-bottom,0px) + 18px)}
   html,body,#root{height:calc(100% + var(--ios-stand-shift));min-height:calc(100% + var(--ios-stand-shift))}
   [data-ak-shell]{top:0;left:0;right:0;bottom:auto!important;height:calc(100% + var(--ios-stand-shift))!important;min-height:0!important;transform:translateZ(0)}
 }
-html.ak-standalone{--ios-stand-shift:var(--sat)}
+html.ak-standalone{--ios-stand-shift:var(--sat);--pwa-nav-bottom:calc(env(safe-area-inset-bottom,0px) + 8px);--pwa-nav-fade-h:calc(env(safe-area-inset-bottom,0px) + 18px)}
 html.ak-standalone,html.ak-standalone body,html.ak-standalone #root{height:calc(100% + var(--ios-stand-shift));min-height:calc(100% + var(--ios-stand-shift))}
 html.ak-standalone [data-ak-shell]{top:0;left:0;right:0;bottom:auto!important;height:calc(100% + var(--ios-stand-shift))!important;min-height:0!important;transform:translateZ(0)}
 
