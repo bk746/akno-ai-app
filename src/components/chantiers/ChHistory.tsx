@@ -41,7 +41,7 @@ function Thumb({ id }: { id: string }) {
 }
 
 function LightSegmented<T extends string>({ value, items, onPick, label, layoutId }: { value: T; items: [T, ReactNode][]; onPick: (v: T) => void; label: string; layoutId: string }) {
-  return <div role="tablist" aria-label={label} className="relative flex h-[32px] w-full rounded-[9px] bg-[rgba(118,118,128,.12)] p-[2px]">
+  return <div role="tablist" aria-label={label} className="relative flex h-[32px] w-full overflow-hidden rounded-[9px] bg-[rgba(118,118,128,.12)] p-[2px]">
     {items.map(([k, l]) => {
       const on = value === k
       return <button key={k} role="tab" type="button" aria-selected={on} onClick={() => { if (!on) { void hapticTap("select"); onPick(k) } }}
@@ -76,7 +76,7 @@ function ChHistoryInner({ rows, onPick, onClose, onNew, amount }: { rows: Chanti
 
   const total = useMemo(() => groups.reduce((a, [, xs]) => a + xs.length, 0), [groups])
 
-  return <div className="flex min-h-0 flex-1 flex-col bg-[#fff] text-[#000]">
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-[#fff] text-[#000]">
     <div ref={headRef} data-ios-scroll-header className="sticky top-0 z-20 shrink-0 bg-[#fff]" style={{ paddingTop: "max(calc(var(--sat) - 5px), 6px)" }}>
       <div data-scroll-bar aria-hidden className="pointer-events-none absolute inset-0 border-b border-[rgba(60,60,67,.12)] bg-[rgba(255,255,255,.92)] backdrop-blur-[20px]" />
       <div className="relative flex min-h-11 items-center justify-between px-2">
@@ -100,7 +100,7 @@ function ChHistoryInner({ rows, onPick, onClose, onNew, amount }: { rows: Chanti
         </div>
       </div>
     </div>
-    <IosScroll ref={scrollRef} page className="min-h-0 flex-1">
+    <IosScroll ref={scrollRef} page className="min-h-0 flex-1 overflow-x-hidden">
       <div ref={sentinelRef} data-ios-scroll-sentinel aria-hidden />
       {!groups.length
         ? <p className="px-4 py-12 text-center text-[15px] leading-[21px] text-[#6E6E73]">{q ? `Aucun résultat pour « ${q} »` : `Aucun chantier ${SEG.find(x => x[0] === seg)![1].toLowerCase()}.`}</p>
@@ -108,8 +108,8 @@ function ChHistoryInner({ rows, onPick, onClose, onNew, amount }: { rows: Chanti
           <div className="sticky top-0 z-10 bg-[#fff] px-4 py-1.5 text-[13px] font-semibold uppercase tracking-wide text-[#6E6E73] shadow-[inset_0_-0.5px_0_rgba(60,60,67,.12)]">{month}</div>
           {xs.map((c, i) => {
             const st = effectiveStatus(c), am = amount?.(c)
-            return <div key={c.id} className="ios-list-row relative">
-              <button type="button" onClick={() => { void hapticTap(); onPick(c.id) }} className="flex min-h-[68px] w-full items-center gap-3 px-4 py-2 text-left active:bg-black/[.04] [-webkit-tap-highlight-color:transparent]">
+            return <div key={c.id} className="ios-list-row relative max-w-full overflow-hidden">
+              <button type="button" onClick={() => { void hapticTap(); onPick(c.id) }} className="flex max-w-full min-h-[68px] w-full min-w-0 items-center gap-3 overflow-hidden px-4 py-2 text-left active:bg-black/[.04] [-webkit-tap-highlight-color:transparent]">
                 <Thumb id={c.id} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[17px] font-normal leading-[22px] text-[#000]">{c.title}</span>

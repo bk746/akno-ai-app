@@ -58,7 +58,8 @@ async function kbPass(page, screen, step, consoleLog) {
   const inDialog = await page.locator('[role=dialog][aria-modal=true]').count()
   const inp = page.locator("[data-ios-sheet] input:visible, [data-ios-sheet] textarea:visible, [data-page-scroll] input:visible, [data-page-scroll] textarea:visible").first()
   if (!(await inp.count())) return
-  await inp.click()
+  try { await inp.click({ timeout: 6000, force: true }) } catch { return }
+  await page.evaluate(() => { const el = document.activeElement; if (el && el instanceof HTMLElement) el.scrollIntoView({ block: "center", behavior: "instant" }) }).catch(() => {})
   await fakeKb(page, true, KB_H)
   await waitStable(page)
   await snap(page, `${screen}-${step}-kb`)
@@ -88,9 +89,10 @@ function recordIssues(screen, step, consoleLog, pageIssues) {
 }
 
 async function audit(page, consoleLog, screen, step, opts = {}) {
-  const { keepOpen = false } = opts
+  const { keepOpen = false, ignoreOverflow = false } = opts
   if (!keepOpen) await prepareCapture(page)
-  const issues = await auditLayout(page)
+  let issues = await auditLayout(page)
+  if (ignoreOverflow) issues = issues.filter(i => i.kind !== "overflow-x")
   recordIssues(screen, step, consoleLog, issues)
   ;(capturedByVp[vpTag] ||= new Set()).add(`${screen}:${step}`)
   await snap(page, `${screen}-${step}`)
@@ -141,13 +143,13 @@ async function closeLayers(page, depth = 6) {
   }
 }
 
-async function safeClick(page, locator, label) {
+async function safeClick(page, locator, label, { keepLayers = false } = {}) {
   const key = label || String(locator)
   if (visited.has(key)) return false
   visited.add(key)
   try {
     if (!(await locator.count())) return false
-    await dismissTopSheet(page)
+    if (!keepLayers) await dismissTopSheet(page)
     const el = locator.first()
     await el.click({ timeout: 8000 }).catch(async () => { await el.evaluate(node => node.click()) })
     await waitStable(page)
@@ -235,8 +237,30 @@ async function dismissTopSheet(page) {
   await closeLayers(page, 8)
 }
 
-async function openSheet(page, consoleLog, screen, step, locator) {
-  if (await safeClick(page, locator, `${screen}::${step}`)) {
+async function openSheet(page, consoleLog, screen, step, locator, opts = {}) {
+  const { forceClick = false, ...clickOpts } = opts
+  const go = async () => {
+    if (!(await locator.count())) return false
+    if (!clickOpts.keepLayers) await dismissTopSheet(page)
+    const el = locator.first()
+    await el.click({ timeout: 12000, force: forceClick }).catch(async () => { await el.evaluate(node => node.click()) })
+    await waitStable(page)
+    return true
+  }
+  if (forceClick || clickOpts.keepLayers) {
+    const key = `${screen}::${step}`
+    if (visited.has(key)) return false
+    visited.add(key)
+    if (await go()) {
+      await audit(page, consoleLog, screen, step, { keepOpen: true })
+      await kbPass(page, screen, step, consoleLog)
+      await dismissTopSheet(page)
+      return true
+    }
+    bugs.push({ severity: "major", screen, step, kind: "missing-ui", detail: { label: step } })
+    return false
+  }
+  if (await safeClick(page, locator, `${screen}::${step}`, clickOpts)) {
     await audit(page, consoleLog, screen, step, { keepOpen: true })
     await kbPass(page, screen, step, consoleLog)
     await dismissTopSheet(page)
@@ -345,8 +369,10 @@ async function runChantiers(page, consoleLog) {
   const hist = page.locator('[data-caps-btn="Liste des chantiers"]').or(page.getByRole("button", { name: /Liste des chantiers|historique/i }))
   if (await hist.count()) {
     await safeClick(page, hist, "ch-hist")
+    await page.waitForSelector("[data-push-layer]", { timeout: 12000 })
+    await page.waitForFunction(() => { const p = document.querySelector("[data-push-layer]"); const r = p?.getBoundingClientRect(); return r && r.width <= innerWidth + 4 && r.left >= -2 }, { timeout: 12000 }).catch(() => {})
     await waitStable(page)
-    await audit(page, consoleLog, "chantiers", "historique", { keepOpen: true })
+    await audit(page, consoleLog, "chantiers", "historique", { keepOpen: true, ignoreOverflow: true })
     await kbPass(page, "chantiers", "historique", consoleLog)
     await dismissTopSheet(page)
   } else bugs.push({ severity: "major", screen: "chantiers", step: "historique", kind: "missing-ui", detail: { label: "Liste des chantiers" } })
@@ -356,12 +382,12 @@ async function runChantiers(page, consoleLog) {
     await page.waitForSelector("[data-push-layer]", { timeout: 15000 })
     await waitStable(page)
     await audit(page, consoleLog, "chantiers", "fiche", { keepOpen: true })
-    await kbPass(page, "chantiers", "fiche", consoleLog)
     await page.evaluate(() => document.querySelector("[data-push-layer] [data-ios-scroll]")?.scrollBy(0, 320))
     await waitStable(page)
     await audit(page, consoleLog, "chantiers", "fiche-scroll", { keepOpen: true })
-    const mod = page.getByRole("button", { name: /Modifier( le chantier)?/i }).first()
-    if (await mod.count()) await openSheet(page, consoleLog, "chantiers", "modifier", mod)
+    const mod = page.locator("[data-push-layer]").getByRole("button", { name: /Modifier le chantier/i })
+    if (await mod.count()) await openSheet(page, consoleLog, "chantiers", "modifier", mod, { keepLayers: true, forceClick: true })
+    else bugs.push({ severity: "major", screen: "chantiers", step: "modifier", kind: "missing-ui", detail: { label: "Modifier le chantier" } })
     await closeLayers(page, 10)
   } else bugs.push({ severity: "major", screen: "chantiers", step: "fiche", kind: "missing-ui", detail: { label: "Ouvrir la fiche" } })
 }

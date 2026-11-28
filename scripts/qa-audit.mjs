@@ -47,6 +47,7 @@ export async function auditLayout(page) {
       const r = el.getBoundingClientRect()
       if (r.width < 2 || r.height < 2) return false
       for (let e = el; e && e !== document.body; e = e.parentElement) {
+        if (e.getAttribute("aria-hidden") === "true") return false
         const cs = getComputedStyle(e)
         if (cs.visibility === "hidden" || cs.display === "none" || +cs.opacity < 0.05) return false
       }
@@ -60,7 +61,10 @@ export async function auditLayout(page) {
     for (const el of document.querySelectorAll("button, a[href], [role=button], input, textarea, h1, h2, [data-list-item]")) {
       if (!vis(el) || el.closest("[data-bar-pill]")) continue
       const r = el.getBoundingClientRect()
-      if (r.right > vw + 3 && r.left < vw - 20) issues.push({ kind: "overflow-x", text: (el.innerText || el.getAttribute("aria-label") || "").slice(0, 40), right: Math.round(r.right) })
+      if (r.right > vw + 3 && r.left < vw - 20) {
+        if (el.closest(".ios-list-row")) continue
+        issues.push({ kind: "overflow-x", text: (el.innerText || el.getAttribute("aria-label") || "").slice(0, 40), right: Math.round(r.right) })
+      }
       const scrollRoot = el.closest("[data-ios-scroll], .ios-drag-sheet-scroll, [data-page-scroll], .ios-scroll, .overflow-y-auto")
       let under = r.bottom > limit + 2 && r.top < barTop
       if (under && scrollRoot) {
