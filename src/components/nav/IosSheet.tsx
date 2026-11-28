@@ -4,6 +4,7 @@ import { createPortal } from "react-dom"
 import { animate, motion, useIsPresent, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
 import { FADE, SHEET_IOS, SNAP } from "../../lib/motion"
+import { scrollFieldIntoView } from "../../lib/useKeyboard"
 
 const SHELL_MIN = .94
 const SHELL_R = 12
@@ -87,15 +88,7 @@ function useScrollAboveFooter(sc: RefLike<HTMLDivElement | null>, ft: RefLike<HT
     const reveal = () => {
       const a = document.activeElement as HTMLElement | null
       if (!a || !el.contains(a) || a === el) return
-      const r = a.getBoundingClientRect(), box = el.getBoundingClientRect()
-      const limit = ft.current ? ft.current.getBoundingClientRect().top - 12 : box.bottom - 12
-      if (r.bottom > limit) {
-        el.scrollBy({ top: r.bottom - limit, behavior: "smooth" })
-      } else if (r.top < box.top + 8) {
-        el.scrollBy({ top: r.top - box.top - 8, behavior: "smooth" })
-      } else {
-        try { a.scrollIntoView({ block: "nearest", behavior: "smooth", inline: "nearest" }) } catch { /* */ }
-      }
+      scrollFieldIntoView(a)
     }
     const onFocus = () => { clearTimeout(t); reveal(); t = window.setTimeout(reveal, 340) }
     const vv = window.visualViewport, onVV = () => { clearTimeout(t); t = window.setTimeout(reveal, 60) }
@@ -220,16 +213,16 @@ export default function IosSheet({ label, labelledBy, onClose, children, header,
 
   const sab = "max(14px, env(safe-area-inset-bottom, var(--sab, 0px)))"
   const padB = footer
-    ? (fh ? `calc(${fh}px + env(safe-area-inset-bottom, var(--sab, 0px)))` : desk ? 104 : 132)
-    : undefined
+    ? (fh ? `calc(${fh}px + env(safe-area-inset-bottom, var(--sab, 0px)) + var(--kb-height, 0px))` : desk ? 104 : `calc(132px + var(--kb-height, 0px))`)
+    : desk ? undefined : `calc(max(28px, ${sab}) + var(--kb-height, 0px))`
   const body = framed ? <>
     {!desk && <div aria-hidden className="mb-2 h-[5px] shrink-0" />}
     {header && <div className="shrink-0">{header}</div>}
-    <div ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} data-sheet-scroll className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain ${bodyClassName}`}
-      style={footer ? { paddingBottom: padB, scrollPaddingBottom: padB } : desk ? undefined : { paddingBottom: `max(28px, ${sab})` }}>
+    <div ref={n => { sc.current = n; if (scrollRef) scrollRef.current = n }} data-sheet-scroll data-kb-scroll className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain ${bodyClassName}`}
+      style={footer || !desk ? { paddingBottom: padB, scrollPaddingBottom: padB } : undefined}>
       {children}
     </div>
-    {footer && <div ref={ft} data-sheet-footer className={`absolute inset-x-0 bottom-0 z-10 border-t border-white/[.07] bg-inherit ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`}
+    {footer && <div ref={ft} data-sheet-footer className={`kb-sheet-footer absolute inset-x-0 bottom-0 z-10 border-t border-white/[.07] bg-inherit ${desk ? "px-6 pb-6 pt-4" : "px-5 pt-3"}`}
       style={{ paddingBottom: desk ? undefined : sab, background: "inherit" }}>{footer}</div>}
   </> : children
 
@@ -240,7 +233,7 @@ export default function IosSheet({ label, labelledBy, onClose, children, header,
       onClick={e => { e.stopPropagation(); if (!isTop || !canDismiss.current || dismissLocked()) return; armDismissLock(); close.current() }}>
       <motion.div className={`absolute inset-0 ${under ? "bg-black/70" : "bg-black"}`} style={{ opacity: desk ? 1 : reduce ? open : scrimOp }} />
     </motion.div>
-    <div className={desk ? "relative flex w-full justify-center" : `pointer-events-none absolute inset-x-0 top-0 flex items-end justify-center${isTop ? " kb-follow-pad" : ""}`}
+    <div className={desk ? "relative flex w-full justify-center" : "pointer-events-none absolute inset-x-0 top-0 flex items-end justify-center"}
       style={desk ? undefined : { bottom: 0 }}>
       <motion.div ref={panel} role={role} aria-modal="true" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy} tabIndex={-1}
         onScroll={e => { const p = e.currentTarget; if (p === e.target && p.scrollTop) p.scrollTop = 0 }}

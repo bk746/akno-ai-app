@@ -91,6 +91,7 @@ import IosSheet from "./nav/IosSheet"
 import { SwipeRow, askConfirm, ConfirmHost } from "./form/SwipeRow"
 import { attachTravel, expandForGrid, expandRecurring, kindColor } from "../lib/agenda"
 import { useAppRole } from "../lib/role"
+import { useKeyboard } from "../lib/useKeyboard"
 
 import { devisDeleteReason, factureSwipeAction } from "../lib/docDelete"
 
@@ -1820,6 +1821,7 @@ function Pages({ pkey, page, desk, loading }: { pkey: string; page: P; desk: boo
 }
 
 function AknoApp() {
+  useKeyboard()
   const pathname = useLocation().pathname, navigate = useNavigate()
   const [s, setS, loading, put] = useStore(), desk = useDesk()
   useClients() // update66 : les fiches clients alimentent les sélecteurs de client (devis, factures, chantiers)

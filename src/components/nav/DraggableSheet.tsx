@@ -219,10 +219,12 @@ export function DraggableSheet({
       {chips && <div data-ios-chips className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-5 pb-2 touch-none">{chips}</div>}
       <div
         ref={scrollRef}
+        data-kb-scroll
         onScroll={onScroll}
         className="flex min-h-0 flex-1 flex-col overflow-x-hidden overscroll-y-contain"
         style={{
-          paddingBottom: "var(--page-bottom)",
+          paddingBottom: "calc(var(--page-bottom) + var(--kb-height, 0px))",
+          scrollPaddingBottom: "calc(var(--page-bottom) + var(--kb-height, 0px))",
           WebkitOverflowScrolling: "touch",
           overflowY: expanded || reduce ? "auto" : "hidden",
           overscrollBehavior: "contain",

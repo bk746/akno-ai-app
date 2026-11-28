@@ -206,7 +206,7 @@ label:focus-within input:focus-visible { outline: none; }
 .pb-page{padding-bottom:var(--page-bottom)!important}
 .pb-sheet{padding-bottom:var(--sheet-bottom)!important}
 /* champ focalisé ou ancre : jamais caché sous la barre flottante */
-[data-page] .overflow-y-auto{scroll-padding-bottom:var(--page-bottom)}
+[data-page] .overflow-y-auto,[data-kb-scroll]{scroll-padding-bottom:calc(var(--page-bottom, 0px) + var(--kb-height, 0px))}
 
 /* ───────── update53 · responsive mobile + fluidité ───────── */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
@@ -233,10 +233,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 }
 /* update69 · mouvements réduits : jamais de coupure sèche, un court fondu enchaîné (opacité seule) entre Devis et Factures */
 .rm-fade { transition: opacity .26s cubic-bezier(.22,1,.36,1) !important; }
-/* Feuilles du bas : remontent au-dessus du clavier virtuel (--kb, calculé dans lib/mobile.ts) */
-.kb-sheet { padding-bottom: var(--kb, 0px); }
-.kb-bottom { bottom: var(--kb, 0px) !important; }
-.kb-open .kb-panel { max-height: calc(100dvh - var(--kb, 0px) - var(--sat, 0px) - 8px) !important; }
+/* Feuilles du bas : remontent au-dessus du clavier virtuel (--kb-height / lib/useKeyboard.ts) */
+.kb-sheet { padding-bottom: var(--kb-height, 0px); }
+.kb-bottom { bottom: var(--kb-height, 0px) !important; }
+.kb-open .kb-panel { max-height: calc(100dvh - var(--kb-height, 0px) - var(--sat, 0px) - 8px) !important; }
 
 /* ───────── update54 · mascottes 3D (sphère à dégradé maillé animé, CSS pur) ───────── */
 .orb{position:relative;display:inline-block;flex-shrink:0;vertical-align:middle;border-radius:50%;box-shadow:0 calc(var(--os)*1.5) calc(var(--os)*2.2) calc(var(--os)*-.5) rgba(0,0,0,.6)}
@@ -278,11 +278,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .kb-open .kb-hide, .sheet-open .kb-hide:not([data-sheet-root] .kb-hide) { transform: translateY(110%); opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .kb-hide { transition: none; } }
 
-/* update85 · barre du devis : masquée seulement quand le clavier est ouvert (pas .sheet-open, la feuille du devis l'activerait). Layout inchangé (absolute). */
-[data-devis-footer] { transition: transform .2s ease, opacity .2s ease; }
-.kb-open [data-devis-footer] { transform: translateY(100%); opacity: 0; pointer-events: none; }
+/* update85 · barre du devis : remonte avec le clavier (même règle que les pieds de feuille). */
+[data-devis-footer] { transition: transform .25s cubic-bezier(.32, .72, 0, 1); }
 @media (prefers-reduced-motion: reduce) {
-  [data-devis-footer], .kb-open [data-devis-footer] { transition: none; }
+  [data-devis-footer] { transition: none; }
 }
 /* update80 · repli CSS si l'orientation n'a pas pu être verrouillée (Safari) */
 html.akno-portrait-only::after {
@@ -371,28 +370,36 @@ input.akno-dt, select.akno-dt {
 select.sel { -webkit-appearance: none; appearance: none; padding-right: 28px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-opacity='.45' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; }
 
 
-/* update84 · fluide 120 fps : --kb interpolé, touch, press, listes, snap */
-@property --kb {
+/* update84 · fluide 120 fps : --kb-height interpolé, touch, press, listes, snap */
+@property --kb-height {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
+:root { --kb: var(--kb-height, 0px); }
 
-/* fix clavier · une seule compensation, sans translate : l'enveloppe de la feuille du dessus (ModalSheet) reçoit --kb en
-   padding bas ; le bas utile de la feuille s'arrête au clavier et sa hauteur max suit, l'en-tête ne sort jamais de l'écran.
-   --sheet-kb = clavier vu par CETTE feuille (0 pour les feuilles du dessous, qui ne bougent pas). */
+/* fix clavier · pied de feuille remonté au-dessus du clavier ; zone défilante compensée en JS (IosSheet). */
+.kb-sheet-footer {
+  transform: translateY(calc(-1 * var(--kb-height, 0px)));
+  transition: transform .25s cubic-bezier(.32, .72, 0, 1);
+  will-change: transform;
+}
+.kb-ease {
+  transition: --kb-height .25s cubic-bezier(.32, .72, 0, 1);
+}
+/* rétrocompat · feuilles qui compensent encore par padding enveloppe */
 .kb-follow-pad {
-  padding-bottom: var(--kb, 0px);
-  --sheet-kb: var(--kb, 0px);
+  padding-bottom: var(--kb-height, 0px);
+  --sheet-kb: var(--kb-height, 0px);
 }
 .kb-ease .kb-follow-pad {
-  transition: padding-bottom .28s cubic-bezier(.2, .8, .2, 1);
+  transition: padding-bottom .25s cubic-bezier(.32, .72, 0, 1);
 }
 /* Feuilles à hauteur fixe (choix du client, Mes prestations) : le haut reste en place, la feuille se raccourcit par le bas
    d'exactement la hauteur du clavier (même durée, même courbe que l'enveloppe : le haut ne bouge pas d'un pixel). */
 .sheet-h86 { height: calc(86dvh - var(--sheet-kb, 0px)); }
 .kb-ease .sheet-h86 {
-  transition: height .28s cubic-bezier(.2, .8, .2, 1);
+  transition: height .25s cubic-bezier(.32, .72, 0, 1);
 }
 @media (prefers-reduced-motion: reduce) {
   .kb-follow-pad, .kb-ease .kb-follow-pad, .kb-ease .sheet-h86 { transition: none; }
