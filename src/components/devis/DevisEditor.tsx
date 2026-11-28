@@ -365,7 +365,7 @@ export default function DevisEditor({ req, onClose, onSend, onCreateFacture, onC
   const qtyL = (x: EdLine) => `${fmtN(x.q)}${x.u === "h" ? " h" : ""} × ${fmtE(x.pu)}`
   const mBody = <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex h-[54px] shrink-0 items-center justify-between px-5 pt-2.5">
-      <button type="button" onClick={() => void close()} className="text-[17px] font-normal text-[#0A84FF] active:opacity-60">Annuler</button>
+      <button type="button" aria-label="Annuler" onClick={() => void close()} className="text-[17px] font-normal text-[#0A84FF] active:opacity-60">Annuler</button>
       <span className="truncate px-2 text-[17px] font-semibold text-[#000]">{label}</span>
       <button type="button" onClick={() => setPreview(true)} className="text-[17px] font-normal text-[#0A84FF] active:opacity-60">Aperçu</button>
     </div>

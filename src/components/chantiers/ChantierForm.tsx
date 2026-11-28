@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import IosSheet from "../nav/IosSheet"
 import { Check, Loader2, MapPin, Search, Trash2, Users } from "lucide-react"
-import { ClientRow, ContactSheet, IGroup, IRow, IToggleRow, Reveal, SuggestPop, ival, type Contact } from "../form/grouped"
+import { ClientRow, ContactSheet, IGroup, IRow, IToggleRow, Reveal, SuggestPop, ival, ivalLight, type Contact } from "../form/grouped"
 import { Seg } from "../devis/fields"
 import { PinMap } from "./ChMap"
 import EquipeSheet from "./EquipeSheet"
@@ -19,7 +19,8 @@ type D = { title: string; client_id: string | null; client_nom: string; client_t
 const cle = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(m\.|mme|mr|monsieur|madame)\s+/, "").replace(/\s+/g, " ").trim()
 
 export default function ChantierForm({ req, clients, devis, desk, onClose, onSaved, onDeleted, near }: { req: FormReq; clients: Contact[]; devis: Devis[]; desk: boolean; onClose: () => void; onSaved: (id: string) => void; onDeleted?: (id: string) => void; near?: { lat: number; lng: number } | null }) {
-  const st = useChantiers(), c0 = req.initial || null
+  const st = useChantiers(), c0 = req.initial || null, lite = !desk
+  const inCls = lite ? ivalLight : ival
   const [d, setD] = useState<D>(() => ({
     title: c0?.title || "", client_id: c0?.client_id || null, client_nom: c0?.client_nom || "", client_telephone: c0?.client_telephone || "",
     address: c0?.address || req.at?.address || "", lat: c0?.lat ?? req.at?.lat ?? null, lng: c0?.lng ?? req.at?.lng ?? null,
@@ -77,29 +78,29 @@ export default function ChantierForm({ req, clients, devis, desk, onClose, onSav
   }
   const devisOpts = useMemo(() => [...devis].sort((a, b) => b.created - a.created).slice(0, 200), [devis])
 
-  return <IosSheet label={c0 ? "Chantier" : "Nouveau chantier"} onClose={onClose} desk={desk} z={55} size="large" escape={false} className="bg-black" deskClass="h-[88dvh] max-w-[580px]">
-      <div className="shrink-0 border-b border-white/[.07] bg-black/80 backdrop-blur-xl" style={{ paddingTop: desk ? 0 : 4 }}>
+  return <IosSheet label={c0 ? "Chantier" : "Nouveau chantier"} onClose={onClose} desk={desk} z={55} size="large" escape={false} className={lite ? "akno-light bg-[#F2F2F7] text-[#000] [color-scheme:light]" : "ak-dark bg-black text-white"} deskClass="h-[88dvh] max-w-[580px]">
+      <div className={`shrink-0 backdrop-blur-xl ${lite ? "border-b border-[rgba(60,60,67,.12)] bg-[#F2F2F7]/95" : "border-b border-white/[.07] bg-black/80"}`} style={{ paddingTop: desk ? 0 : 4 }}>
         <div className="flex h-14 items-center justify-between px-4">
-          <button type="button" onClick={onClose} className="w-24 text-left text-[16px] text-[#7EA6FF]">Annuler</button>
-          <span className="truncate text-[17px] font-semibold">{c0 ? "Chantier" : "Nouveau chantier"}</span>
-          <button type="button" disabled={!!busy} onClick={() => void save()} className="flex w-24 justify-end text-[16px] font-semibold text-[#7EA6FF] disabled:opacity-40">{busy === "save" ? <Loader2 size={18} className="animate-spin" /> : c0 ? "Enregistrer" : "Créer"}</button>
+          <button type="button" aria-label="Annuler" onClick={onClose} className={`w-24 text-left text-[16px] ${lite ? "text-[#0A84FF]" : "text-[#7EA6FF]"}`}>Annuler</button>
+          <span className={`truncate text-[17px] font-semibold ${lite ? "text-[#000]" : ""}`}>{c0 ? "Chantier" : "Nouveau chantier"}</span>
+          <button type="button" disabled={!!busy} onClick={() => void save()} className={`flex w-24 justify-end text-[16px] font-semibold disabled:opacity-40 ${lite ? "text-[#0A84FF]" : "text-[#7EA6FF]"}`}>{busy === "save" ? <Loader2 size={18} className="animate-spin" /> : c0 ? "Enregistrer" : "Créer"}</button>
         </div>
       </div>
       {err && <div role="alert" className="shrink-0 bg-[#FF453A]/12 px-5 py-2.5 text-[13.5px] text-[#FFB4AF]">{err}</div>}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5" style={{ paddingBottom: "calc(40px + var(--sab))" }}>
         <div className="space-y-7">
-          <IGroup title="Chantier" id="cf-g-ch">
-            <IRow label="Titre" htmlFor="cf-title"><input id="cf-title" className={ival} value={d.title} maxLength={160} autoCapitalize="sentences" enterKeyHint="next" placeholder="Ex. Rénovation salle de bain" onChange={e => set({ title: e.target.value })} /></IRow>
-            <div className="ig-row flex min-h-12 items-center gap-3 py-1.5 pl-4 pr-3"><span className="min-w-0 flex-1 text-[15px] text-white/50">Statut</span><Seg size="sm" label="Statut du chantier" value={d.status} onChange={v => set({ status: v })} opts={[["upcoming", "À venir"], ["in_progress", "En cours"], ["done", "Terminé"]]} /></div>
+          <IGroup title="Chantier" id="cf-g-ch" light={lite}>
+            <IRow light={lite} label="Titre" htmlFor="cf-title"><input id="cf-title" className={inCls} value={d.title} maxLength={160} autoCapitalize="sentences" enterKeyHint="next" placeholder="Ex. Rénovation salle de bain" onChange={e => set({ title: e.target.value })} /></IRow>
+            <div className={`ig-row flex min-h-12 items-center gap-3 py-1.5 pl-4 pr-3 ${lite ? "text-[#8E8E93]" : ""}`}><span className="min-w-0 flex-1 text-[15px]">Statut</span><Seg size="sm" label="Statut du chantier" value={d.status} onChange={v => set({ status: v })} opts={[["upcoming", "À venir"], ["in_progress", "En cours"], ["done", "Terminé"]]} /></div>
           </IGroup>
-          <IGroup title="Client" id="cf-g-cl">
-            <ClientRow value={d.client_nom} phone={d.client_telephone} onOpen={() => setPickC(true)} />
-            <IRow label="Téléphone" htmlFor="cf-tel"><input id="cf-tel" className={ival} type="tel" inputMode="tel" autoComplete="tel" placeholder="06 12 34 56 78" value={d.client_telephone} onChange={e => set({ client_telephone: e.target.value })} /></IRow>
+          <IGroup title="Client" id="cf-g-cl" light={lite}>
+            <ClientRow light={lite} value={d.client_nom} phone={d.client_telephone} onOpen={() => setPickC(true)} />
+            <IRow light={lite} label="Téléphone" htmlFor="cf-tel"><input id="cf-tel" className={inCls} type="tel" inputMode="tel" autoComplete="tel" placeholder="06 12 34 56 78" value={d.client_telephone} onChange={e => set({ client_telephone: e.target.value })} /></IRow>
           </IGroup>
-          <IGroup title="Adresse" id="cf-g-ad" foot={d.lat != null ? "Touchez la carte ou déplacez le repère pour ajuster." : "Choisissez une adresse proposée pour placer le chantier sur la carte."}>
+          <IGroup title="Adresse" id="cf-g-ad" light={lite} foot={d.lat != null ? "Touchez la carte ou déplacez le repère pour ajuster." : "Choisissez une adresse proposée pour placer le chantier sur la carte."}>
             <div className="ig-row flex min-h-12 items-center gap-2 pl-4 pr-3">
-              <Search size={16} className="shrink-0 text-white/35" />
-              <input id="cf-addr" aria-label="Adresse du chantier" role="combobox" aria-expanded={addrFocus && sugg.length > 0} aria-autocomplete="list" className={ival} autoComplete="street-address" autoCapitalize="words" enterKeyHint="search" placeholder="N°, rue, ville" value={d.address}
+              <Search size={16} className={`shrink-0 ${lite ? "text-[#8E8E93]" : "text-white/35"}`} />
+              <input id="cf-addr" aria-label="Adresse du chantier" role="combobox" aria-expanded={addrFocus && sugg.length > 0} aria-autocomplete="list" className={inCls} autoComplete="street-address" autoCapitalize="words" enterKeyHint="search" placeholder="N°, rue, ville" value={d.address}
                 onFocus={() => setAddrFocus(true)} onBlur={() => setTimeout(() => setAddrFocus(false), 150)} onChange={e => { typed.current = true; set({ address: e.target.value }) }}
                 onKeyDown={e => { if (e.key === "Enter" && sugg[0]) { e.preventDefault(); choose(sugg[0]) } }} />
               {geoBusy && <Loader2 size={15} className="shrink-0 animate-spin text-white/40" />}
@@ -109,31 +110,31 @@ export default function ChantierForm({ req, clients, devis, desk, onClose, onSav
             </SuggestPop>
             {d.lat != null && d.lng != null && <div className="ig-row relative h-[190px] overflow-hidden"><PinMap lat={d.lat} lng={d.lng} onMove={movePin} /></div>}
           </IGroup>
-          <IGroup title="Dates" id="cf-g-dt">
-            <IRow label="Début" htmlFor="cf-start"><input id="cf-start" type="date" className={ival + " text-left"} value={d.start_date} onChange={e => set({ start_date: e.target.value, ...(d.end_date && e.target.value > d.end_date ? { end_date: e.target.value } : {}) })} /></IRow>
-            <IRow label="Fin" htmlFor="cf-end"><input id="cf-end" type="date" className={ival + " text-left"} min={d.start_date || undefined} value={d.end_date} onChange={e => set({ end_date: e.target.value })} /></IRow>
+          <IGroup title="Dates" id="cf-g-dt" light={lite}>
+            <IRow light={lite} label="Début" htmlFor="cf-start"><input id="cf-start" type="date" lang="fr" className={inCls + " akno-dt text-left"} value={d.start_date} onChange={e => set({ start_date: e.target.value, ...(d.end_date && e.target.value > d.end_date ? { end_date: e.target.value } : {}) })} /></IRow>
+            <IRow light={lite} label="Fin" htmlFor="cf-end"><input id="cf-end" type="date" lang="fr" className={inCls + " akno-dt text-left"} min={d.start_date || undefined} value={d.end_date} onChange={e => set({ end_date: e.target.value })} /></IRow>
           </IGroup>
-          <IGroup title="Avancement" id="cf-g-av">
-            <IToggleRow label="Avancement manuel" sub={d.manual ? undefined : `Calculé d'après les dates : ${calc} % (${STATUS_LABEL[eff].toLowerCase()})`} on={d.manual} onChange={v => set({ manual: v, progress: v ? (d.progress || calc) : d.progress })} />
+          <IGroup title="Avancement" id="cf-g-av" light={lite}>
+            <IToggleRow light={lite} label="Avancement manuel" sub={d.manual ? undefined : `Calculé d'après les dates : ${calc} % (${STATUS_LABEL[eff].toLowerCase()})`} on={d.manual} onChange={v => set({ manual: v, progress: v ? (d.progress || calc) : d.progress })} />
             <Reveal open={d.manual}><div className="ig-row flex min-h-14 items-center gap-4 pl-4 pr-4">
               <input type="range" min={0} max={100} step={5} value={d.progress} aria-label="Avancement en pourcentage" onChange={e => set({ progress: Number(e.target.value) })} className="h-8 min-w-0 flex-1 accent-[#2F6BFF]" />
               <span className="w-12 text-right text-[16px] font-semibold tabular-nums">{d.progress} %</span>
             </div></Reveal>
           </IGroup>
-          <IGroup title={`Équipe${d.team.length ? ` · ${d.team.length}` : ""}`} id="cf-g-eq">
+          <IGroup title={`Équipe${d.team.length ? ` · ${d.team.length}` : ""}`} id="cf-g-eq" light={lite}>
             {st.employes.map(e => { const on = d.team.includes(e.id); return <button key={e.id} type="button" role="checkbox" aria-checked={on} onClick={() => set({ team: on ? d.team.filter(x => x !== e.id) : [...d.team, e.id] })} className="ig-row flex w-full items-center gap-3 py-2 pl-4 pr-4 text-left active:bg-white/[.04]">
               <EmpAvatar e={e} size={34} /><span className="min-w-0 flex-1"><span className="block truncate text-[16px]">{empName(e)}</span>{e.role && <span className="block truncate text-[12.5px] text-white/45">{e.role}</span>}</span>
               <span className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors ${on ? "bg-[#2F6BFF] text-white" : "border border-white/25"}`}>{on && <Check size={14} strokeWidth={3} />}</span>
             </button> })}
             <button type="button" onClick={() => setEquipe(true)} className="ig-row flex min-h-12 w-full items-center gap-3 pl-4 pr-3 text-left text-[16px] text-[#7EA6FF] active:bg-white/[.04]"><Users size={18} />{st.employes.length ? "Gérer l'équipe…" : "Ajouter des employés"}</button>
           </IGroup>
-          <IGroup title="Devis lié" id="cf-g-dv" foot="Facultatif. Le titre, le client et l'adresse du devis sont repris s'ils sont vides.">
-            <IRow label="Devis" htmlFor="cf-devis"><select id="cf-devis" className={ival + " appearance-none"} value={d.devis_id || ""} onChange={e => fromDevis(e.target.value || null)}>
+          <IGroup title="Devis lié" id="cf-g-dv" light={lite} foot="Facultatif. Le titre, le client et l'adresse du devis sont repris s'ils sont vides.">
+            <IRow light={lite} label="Devis" htmlFor="cf-devis"><select id="cf-devis" className={inCls + " appearance-none"} value={d.devis_id || ""} onChange={e => fromDevis(e.target.value || null)}>
               <option value="">Aucun</option>{devisOpts.map(x => <option key={x.id} value={x.id}>N° {x.num} · {x.client}{x.objet ? ` · ${x.objet}` : ""}</option>)}
             </select></IRow>
           </IGroup>
-          <IGroup title="Notes" id="cf-g-nt">
-            <div className="ig-row"><textarea aria-label="Notes du chantier" rows={3} style={{ fieldSizing: "content" } as any} className={ival + " !h-auto min-h-[96px] resize-none py-3 pl-4 leading-[22px]"} maxLength={5000} placeholder="Code d'accès, matériel, consignes…" value={d.notes} onChange={e => set({ notes: e.target.value })} /></div>
+          <IGroup title="Notes" id="cf-g-nt" light={lite}>
+            <div className="ig-row"><textarea aria-label="Notes du chantier" rows={3} style={{ fieldSizing: "content" } as any} className={inCls + " !h-auto min-h-[96px] resize-none py-3 pl-4 leading-[22px]"} maxLength={5000} placeholder="Code d'accès, matériel, consignes…" value={d.notes} onChange={e => set({ notes: e.target.value })} /></div>
           </IGroup>
           {c0 && <button type="button" disabled={!!busy} onClick={() => void del()} className="flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-[#141416] text-[16px] text-[#FF6B6B] active:bg-white/[.06]"><Trash2 size={17} />Supprimer le chantier</button>}
         </div>

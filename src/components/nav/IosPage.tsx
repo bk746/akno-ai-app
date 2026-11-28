@@ -2,6 +2,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import { motion } from "motion/react"
 import { hapticTap } from "../../lib/haptics"
+import { SNAP } from "../../lib/motion"
 import { DraggableSheet } from "./DraggableSheet"
 
 export type CapsBtn = { I: any; label: string; on: () => void; dis?: boolean; text?: string }
@@ -9,7 +10,7 @@ export type CapsBtn = { I: any; label: string; on: () => void; dis?: boolean; te
 export function Capsule({ items }: { items: CapsBtn[] }) {
   if (!items.length) return null
   return <div data-caps className="ak-caps flex h-9 shrink-0 items-center rounded-[18px] px-0.5">
-    {items.map(b => <motion.button key={b.label} type="button" data-caps-btn={b.label} aria-label={b.label} title={b.label} disabled={b.dis} whileTap={{ scale: .88 }} transition={{ type: "spring", stiffness: 600, damping: 30 }}
+    {items.map(b => <motion.button key={b.label} type="button" data-caps-btn={b.label} aria-label={b.label} title={b.label} disabled={b.dis} whileTap={{ scale: .88 }} transition={SNAP}
       onClick={() => { void hapticTap(); b.on() }} className={`flex h-9 ${b.text ? "px-3.5 text-[15px] font-semibold" : "w-12"} items-center justify-center text-[#000] outline-none disabled:opacity-35 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 rounded-[18px]`}>
       {b.text || <b.I size={20} strokeWidth={1.6} />}
     </motion.button>)}
@@ -77,7 +78,7 @@ export function Segmented<T extends string>({ value, items, onPick, label, layou
     {items.map(([k, l]) => { const on = value === k
       return <button key={k} role="tab" type="button" aria-selected={on} onClick={() => { if (!on) { void hapticTap("select"); onPick(k) } }}
         className={`relative min-w-0 flex-1 rounded-[17px] text-[14px] outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-white/50 ${on ? "font-semibold text-[#000]" : "font-medium text-[#EBEBF5]"}`}>
-        {on && <motion.span layoutId={layoutId} aria-hidden className="absolute inset-0 rounded-[17px] bg-[#fff] shadow-[0_1px_4px_rgba(0,0,0,.25)]" transition={{ type: "spring", stiffness: 520, damping: 40, mass: .7 }} />}
+        {on && <motion.span layoutId={layoutId} aria-hidden className="absolute inset-0 rounded-[17px] bg-[#fff] shadow-[0_1px_4px_rgba(0,0,0,.25)]" transition={SNAP} style={{ willChange: "transform" }} />}
         <span className="relative flex items-center justify-center gap-1 truncate leading-none">{l}</span>
       </button> })}
   </div>

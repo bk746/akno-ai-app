@@ -243,7 +243,7 @@ function FactureDetail({ f, rels, close, reload, openOther, clients }: { f: Fact
     <span className={`truncate text-[12px] tabular-nums ${lite ? "text-[#8E8E93]" : "text-white/45"}`}>HT {e2(t.ht)}{!CO.tvaNA && ` · TVA ${e2(t.tva)}`}{(t.acompte > 0 || t.retenue > 0) && ` · net ${e2(t.net)}`}</span>
     <span className={`shrink-0 text-[19px] font-semibold tabular-nums tracking-[-0.02em] ${lite ? "text-[#000]" : ""}`}>{e2(t.ttc)}<span className={`ml-1 text-[12px] font-medium ${lite ? "text-[#8E8E93]" : "text-white/45"}`}>TTC</span></span>
   </div>
-  return <Sheet title={`${label(f)} ${f.numero || ""}`.trim()} sub={<Chip c={stc}>{stl}</Chip>} c={FA_BLUE} tone={lite ? "light" : "dark"} onClose={close}
+  return <Sheet title={`${label(f)} ${f.numero || ""}`.trim()} sub={<Chip c={stc}>{stl}</Chip>} c={FA_BLUE} tone={lite ? "light" : "dark"} className={lite ? "ak-facture-mobile" : undefined} onClose={close}
     footer={<div className="kb-hide bg-inherit [color-scheme:light]">{sum}{draft
       ? <div className="flex gap-2"><Btn className={lite ? faSecBtn : "flex-1"} disabled={!!busy} onClick={() => run("save", async () => { if (await saveDraft()) { toast("Brouillon enregistré"); await reload() } })}>Enregistrer</Btn><Btn primary c={FA_BLUE} className="flex-1" disabled={!!busy} onClick={emit}>{busy === "emit" ? "Validation…" : "Valider la facture"}</Btn></div>
       : <div className="flex gap-2"><Btn className={lite ? `${faSecBtn} shrink-0 !px-4` : "shrink-0 !px-4"} disabled={!!busy} onClick={download} aria-label="Voir le PDF"><Download size={17} />{busy === "pdf" ? "…" : "PDF"}</Btn>
@@ -295,7 +295,7 @@ function FactureDetail({ f, rels, close, reload, openOther, clients }: { f: Fact
         <IRow light={lite} label="Objet" htmlFor="fa-objet"><input id="fa-objet" className={faIn(lite)} placeholder="Ex. Remplacement chauffe-eau" autoCapitalize="sentences" {...v("objet")} /></IRow>
         <IToggleRow light={lite} label="Identique à l'adresse client" sub={!siteDiff ? (d.client_adresse || "Adresse du client à compléter") : undefined} on={!siteDiff} disabled={ro} onChange={on => { if (ro) return; setSiteDiff(!on); if (on) set({ adresse_chantier: "" }) }} />
         <Reveal open={siteDiff}><IRow light={lite} label="Adresse" htmlFor="fa-site"><input id="fa-site" className={faIn(lite)} autoComplete="street-address" autoCapitalize="words" placeholder="Adresse du chantier" {...v("adresse_chantier")} /></IRow></Reveal>
-        <IRow light={lite} label="Travaux le" htmlFor="fa-date"><input id="fa-date" className={faIn(lite) + " text-left"} type="date" {...v("date_execution")} /></IRow>
+        <IRow light={lite} label="Travaux le" htmlFor="fa-date"><input id="fa-date" lang="fr" className={faIn(lite) + " akno-dt text-left"} type="date" {...v("date_execution")} /></IRow>
         <IRow light={lite} label="Nature" htmlFor="fa-nature"><select id="fa-nature" className={faIn(lite) + " appearance-none"} value={d.nature || "services"} disabled={ro} onChange={e => set({ nature: e.target.value })}>{Object.entries(NATURE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></IRow>
       </IGroup>
       {ro ? <section><div className={`mb-1.5 px-4 text-[12.5px] font-medium uppercase tracking-[.06em] ${lite ? "text-[#8E8E93]" : "text-white/42"}`}>Prestations</div><LinesCard light={lite} lines={d.lignes.map(x => ({ ...x, tv: CO.tvaNA || d.autoliquidation ? 0 : x.tv }))} tvaNA={CO.tvaNA || !!d.autoliquidation} noTotals /></section> : <section>

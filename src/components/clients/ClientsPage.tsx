@@ -20,9 +20,9 @@ import { useProfile } from "../../lib/profile"
 import { itineraryUrl } from "../../lib/geo"
 import { STATUS_COLOR, STATUS_LABEL, effectiveStatus, progressPct, rangeLabel, todayISO, untilLabel } from "../../lib/chantierCalc"
 import { CONTACTS_AVATAR_GRADIENT, FILTERS, KIND_LABEL, addrLines, buildDirectory, caTotal, chantiersCount, currentSite, documents, ficheKey, histDate, history as buildHistory, initials, matchFilter, matchQuery, phoneKey, statusOf, summary, type Client, type Filter, type HKind } from "../../lib/clientsCalc"
+import { PUSH } from "../../lib/motion"
 
 const NAV = "var(--page-bottom)"
-const PUSH = { type: "spring" as const, stiffness: 420, damping: 40, mass: .9 }
 const card = "rounded-[22px] bg-[#141416]"
 const MOL = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 export const eur0 = (n: number) => `${Math.round(n).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ")} €`
@@ -95,9 +95,9 @@ function ClientsListM({ q, setQ, ready, list, shown, today, s0, cs, onAdd, onOpe
             {i < rows.length - 1 && <span aria-hidden className="absolute bottom-0 left-[68px] right-0 h-[.5px] bg-[rgba(60,60,67,.16)]" />}
           </div>)}
         </section>)}
-        <p className="py-8 text-center text-[15px] text-[#6E6E73]">{shown.length} client{shown.length > 1 ? "s" : ""}</p>
+        <p className="pb-4 pt-8 text-center text-[15px] text-[#6E6E73]">{shown.length} client{shown.length > 1 ? "s" : ""}</p>
       </>}
-      <div aria-hidden style={{ height: "max(24px, var(--sab))" }} />
+      <div aria-hidden style={{ height: "var(--page-bottom)" }} />
     </IosScroll>
     {groups.length > 0 && <nav aria-label="Index alphabétique" className="pointer-events-none absolute right-1 top-[calc(var(--sat)+132px)] bottom-[max(48px,var(--sab))] z-10 flex w-4 flex-col items-center justify-center">
       {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(l => <button key={l} type="button" tabIndex={-1} onClick={() => jump(l)} className={`pointer-events-auto text-[10px] font-semibold leading-[15px] ${has.has(l) ? "text-[#0A84FF]" : "text-[#C7C7CC]"}`}>{l}</button>)}

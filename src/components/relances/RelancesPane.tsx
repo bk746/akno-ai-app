@@ -100,6 +100,7 @@ function RelancesBody() {
         r={c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`} onClick={e => { e.stopPropagation(); void hapticTap() }} className="flex h-9 shrink-0 items-center rounded-[18px] bg-[#F2F2F7] px-3 text-[14px] font-semibold text-[#000]">Appeler</a> : undefined} />)
         : <Empty t="Personne à rappeler." />}
     </section>
+    <div aria-hidden className="shrink-0" style={{ height: "var(--page-bottom)" }} />
     <AnimatePresence>{send && <RelanceSendSheet key="send" f={send} onClose={() => setSend(null)} />}</AnimatePresence>
     <AnimatePresence>{hist && <RelanceHistorySheet key="hist" f={hist} onClose={() => setHist(null)} onSend={() => { const f = hist; setHist(null); setTimeout(() => setSend(f), 260) }} />}</AnimatePresence>
   </>

@@ -48,31 +48,33 @@ export function useDarkNav(on: boolean) {
 }
 
 /** zone qui défile d'un écran poussé, avec barre compacte (titre centré) qui apparaît après `at` points */
-export function PushScroll({ children, head, at = 160, dark, left, right, right2, title, sub, padTop, noFoot }: { padTop?: string; noFoot?: boolean; children: ReactNode; head?: ReactNode; at?: number; dark?: boolean; left?: ReactNode; right?: ReactNode; right2?: ReactNode; title?: ReactNode; sub?: ReactNode }) {
+export function PushScroll({ children, head, at = 160, dark, left, right, right2, title, sub, padTop, noFoot, overlayNav, titleCompactOnly }: { padTop?: string; noFoot?: boolean; children: ReactNode; head?: ReactNode; at?: number; dark?: boolean; left?: ReactNode; right?: ReactNode; right2?: ReactNode; title?: ReactNode; sub?: ReactNode; /** barre fixe au-dessus du contenu (carte collée sous l'en-tête) */ overlayNav?: boolean; /** titre centré seulement en mode compact */ titleCompactOnly?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const headBarRef = useRef<HTMLDivElement>(null)
   useIosScrollCompact({ scrollRef: ref, sentinelRef, headerRef: headBarRef, rootMargin: "0px 0px -8px 0px" })
   const light = dark === false
-  return <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={headBarRef} data-ios-scroll-header className="sticky top-0 z-[60] shrink-0 pointer-events-none" style={{ paddingTop: padTop || (dark ? "max(calc(var(--sat) + 5px), 6px)" : "max(calc(var(--sat) + 2px), 8px)") }}>
-      {light && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" style={{ height: "env(safe-area-inset-top, var(--sat, 0px))" }} />}
-      <div data-scroll-bar aria-hidden className={`absolute inset-0 ${light ? "border-b border-[rgba(60,60,67,.12)] bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" : "bg-[#000]"}`} />
-      <div className={`relative flex h-[52px] items-center justify-between pb-1 ${dark ? "px-5" : "px-3"}`}>
-        <span className="pointer-events-auto">{left}</span>
-        {title && <div data-inline-title className="absolute inset-x-20 text-center"><div className={`truncate text-[17px] font-semibold leading-[22px] ${light ? "text-[#000]" : "text-[#fff]"}`}>{title}</div>{sub && <div className={`truncate text-[13px] leading-4 ${light ? "text-[#6E6E73]" : "text-[rgba(235,235,245,.6)]"}`}>{sub}</div>}</div>}
-        {right2 ? <span className="relative pointer-events-auto">
-          <span className="push-when-top">{right}</span>
-          <span className="push-when-compact absolute right-0 top-1/2 -translate-y-1/2">{right2}</span>
-        </span> : <span className="pointer-events-auto">{right}</span>}
-      </div>
+  const bar = <div ref={headBarRef} data-ios-scroll-header className={`${overlayNav ? "pointer-events-none absolute inset-x-0 top-0 z-[60]" : "sticky top-0 z-[60]"} shrink-0 ${titleCompactOnly ? "push-title-compact-only" : ""}`} style={{ paddingTop: padTop || (dark ? "max(calc(var(--sat) + 5px), 6px)" : "max(calc(var(--sat) + 2px), 8px)") }}>
+    {light && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-[rgba(255,255,255,.8)] backdrop-blur-[20px] backdrop-saturate-150" style={{ height: "env(safe-area-inset-top, var(--sat, 0px))" }} />}
+    <div data-scroll-bar aria-hidden className={`absolute inset-0 ${light ? `border-b border-[rgba(60,60,67,.12)] ${overlayNav ? "bg-[rgba(255,255,255,.72)]" : "bg-[rgba(255,255,255,.8)]"} backdrop-blur-[20px] backdrop-saturate-150` : "bg-[#000]"}`} />
+    <div className={`relative flex h-[52px] items-center justify-between pb-1 ${dark ? "px-5" : "px-3"}`}>
+      <span className="pointer-events-auto">{left}</span>
+      {title && <div data-inline-title className="absolute inset-x-20 text-center"><div className={`truncate text-[17px] font-semibold leading-[22px] ${light ? "text-[#000]" : "text-[#fff]"}`}>{title}</div>{sub && <div className={`truncate text-[13px] leading-4 ${light ? "text-[#6E6E73]" : "text-[rgba(235,235,245,.6)]"}`}>{sub}</div>}</div>}
+      {right2 ? <span className="relative pointer-events-auto">
+        <span className="push-when-top">{right}</span>
+        <span className="push-when-compact absolute right-0 top-1/2 -translate-y-1/2">{right2}</span>
+      </span> : <span className="pointer-events-auto">{right}</span>}
     </div>
-    <IosScroll ref={ref} page>
+  </div>
+  return <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#fff]">
+    {!overlayNav && bar}
+    <IosScroll ref={ref} page className="min-h-0 flex-1">
       {head}
       <div ref={sentinelRef} data-ios-scroll-sentinel aria-hidden style={{ height: 1, marginTop: Math.max(0, at - 48) }} />
       {children}
       {!noFoot && <div aria-hidden style={{ height: "var(--page-bottom)" }} />}
     </IosScroll>
+    {overlayNav && bar}
   </div>
 }
 

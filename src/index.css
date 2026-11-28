@@ -173,6 +173,16 @@ html,body{overflow:hidden;overscroll-behavior:none}
 }
 [data-slot]{min-height:100%}
 [data-ios-drag-sheet]{min-height:100%}
+/* Feuille Réception / pages à hero : pas de sélection de texte au drag (iOS) — champs éditables exclus */
+[data-ios-drag-sheet],
+[data-ios-drag-sheet] [data-mobile-head],
+[data-ios-drag-sheet] > .relative.z-0,
+[data-ios-drag-sheet] [data-ios-sheet],
+[data-ios-drag-sheet] [data-sheet-grab],
+[data-ios-drag-sheet] [data-sheet-header]{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-ios-drag-sheet] :is(input,textarea,select,[contenteditable="true"]){
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 [data-ios-sheet]{position:fixed;left:0;right:0;bottom:0;overscroll-behavior-y:contain;touch-action:pan-y}
 [data-ios-sheet]::after{content:"";position:absolute;left:0;right:0;top:100%;height:100vh;background:#fff;pointer-events:none}
 .ios-drag-sheet-scroll{overscroll-behavior-y:contain;touch-action:pan-y}
@@ -213,6 +223,9 @@ button:active { transform: scale(.97); }
 [data-ios-scroll-header] .push-when-compact{display:none}
 [data-ios-scroll-header][data-compact] .push-when-top{display:none}
 [data-ios-scroll-header][data-compact] .push-when-compact{display:block}
+.push-title-compact-only [data-inline-title]{opacity:0}
+.push-title-compact-only[data-compact] [data-inline-title]{opacity:1}
+[data-push-layer] [data-ios-scroll-header]:not([data-compact]) [data-scroll-bar]{opacity:1}
 @layer components {
   [data-hit] { position: relative; }
   [data-hit]::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
@@ -225,7 +238,10 @@ label:focus-within input:focus-visible { outline: none; }
    --nav-h / --nav-gap : barre flottante (hauteur, écart au bas = au-dessus du home indicator)
    --page-bottom : réserve en bas de CHAQUE zone qui défile sous la barre (barre + écart + marge de lecture)
    --sheet-bottom : bas des feuilles (pied de page, zone de saisie) au-dessus du home indicator */
-:root{--nav-h:56px;--nav-gap:calc(env(safe-area-inset-bottom,0px) + 8px);--page-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 16px);--sheet-bottom:max(var(--sab),16px)}
+:root{--nav-h:56px;--nav-gap:calc(env(safe-area-inset-bottom,0px) + 8px);--page-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 36px);--sheet-bottom:max(var(--sab),16px)}
+@media (max-height: 700px) {
+  :root { --page-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 28px); }
+}
 .pb-page{padding-bottom:var(--page-bottom)!important}
 .pb-sheet{padding-bottom:var(--sheet-bottom)!important}
 /* champ focalisé ou ancre : jamais caché sous la barre flottante */
@@ -463,6 +479,10 @@ button, a, [role="button"], [role="tab"], [data-press], [data-hit], [data-qa], [
 /* primitives (ui.tsx) : couleurs pilotées par variables pour suivre le thème de la portée */
 :root{--st-danger:#FF5F57;--st-muted:rgba(255,255,255,.45);--st-accent:#0A84FF;--tg-on:#0A84FF;--tg-off:rgba(255,255,255,.14);--btn-bg:#fff;--btn-fg:#000;--tbtn-bg:#fff;--tbtn-fg:#111;--tbtn-soft:rgba(255,255,255,.09);--tbtn-fg-soft:#fff;--chart-bar:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));--chart-bar-sh:inset 0 1px 0 rgba(255,255,255,.08)}
 .akno-light{--st-danger:var(--ak-red);--st-muted:var(--ak-grey);--st-accent:var(--ak-blue);--tg-on:#000;--tg-off:rgba(120,120,128,.16);--btn-bg:#000;--btn-fg:#fff;--tbtn-bg:var(--ak-fill);--tbtn-fg:#1C1C1E;--tbtn-soft:var(--ak-fill);--tbtn-fg-soft:#1C1C1E;--chart-bar:#E5E5EA;--chart-bar-sh:none;--chart-sel:#000;--chart-sel-sh:none}
+.ak-dark,.ak-modal.ak-dark{--tg-on:#0A84FF;--tg-off:rgba(255,255,255,.16);--btn-bg:#0A84FF;--btn-fg:#fff}
+.ak-facture-mobile .ig,.ak-facture-mobile .ig.ig-light{background:#fff!important;color-scheme:light}
+input[type="date"][lang="fr"],input[type="time"][lang="fr"]{color-scheme:light}
+html:lang(fr) input[type="date"],html:lang(fr) input[type="time"],html:lang(fr) input[type="datetime-local"]{color-scheme:light}
 .akno-light [data-av]{background:linear-gradient(180deg,#A2A2A7,#7C7C81)!important;color:#fff!important;font-size:15px}
 .akno-light [data-urgent-dot]{background:var(--ak-red)!important}
 /* verres sombres des écrans existants → verre clair dans la portée claire (cartes Chantiers sur la carte, menus) */
