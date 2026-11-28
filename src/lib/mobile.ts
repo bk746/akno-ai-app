@@ -16,12 +16,21 @@ export function initMobile() {
   // Zoom résiduel au trackpad / Ctrl+molette sur les PWA de bureau : non concerné (on ne bloque que le tactile)
 
   const root = document.documentElement
+  const isStandalone = () => !!(window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone)
+  const syncAppH = () => {
+    if (!isStandalone()) { root.style.removeProperty("--app-h"); return }
+    const land = window.matchMedia("(orientation: landscape)").matches
+    const h = land ? window.screen.width : window.screen.height
+    root.style.setProperty("--app-h", `${h}px`)
+  }
   const stand = () => {
-    const on = !!(window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone)
+    const on = isStandalone()
     root.classList.toggle("ak-standalone", on)
+    syncAppH()
   }
   stand()
   try { window.matchMedia("(display-mode: standalone)").addEventListener("change", stand) } catch { /* */ }
+  addEventListener("resize", syncAppH)
 
   /* update80 · portrait uniquement : API Screen Orientation, plus une classe CSS de repli. */
   const lockPortrait = () => {
@@ -32,8 +41,9 @@ export function initMobile() {
     root.classList.toggle("akno-portrait-only", !!(coarse && land && short))
   }
   lockPortrait()
-  addEventListener("orientationchange", lockPortrait)
-  window.matchMedia("(orientation: landscape)").addEventListener("change", lockPortrait)
+  const onOrient = () => { lockPortrait(); syncAppH() }
+  addEventListener("orientationchange", onOrient)
+  window.matchMedia("(orientation: landscape)").addEventListener("change", onOrient)
 
   initKeyboard()
 }
