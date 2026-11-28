@@ -28,9 +28,33 @@ export const monOf = (x: string) => addDays(x, -((dd(x).getDay() + 6) % 7))
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 export const addMonth = (x: string, n: number) => { const d = dd(x); const t = new Date(d.getFullYear(), d.getMonth() + n, 1, 12); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d.getDate(), last)); return iso(t) }
 export const dayLong = (x: string) => { const d = dd(x); return `${LONG[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS_L[d.getMonth()]}` }
-/** couleurs des salariés (maquette : Julien bleu, Karim vert, Thomas ocre, Sarah mauve) */
-export const EMP_C = ["#5B7DB1", "#5E9C8A", "#B08D57", "#9A7BA8", "#C0766B", "#6F8FA8", "#8C9A5B"]
-export const empColor = (emps: Employe[], id?: string | null) => { const i = id ? emps.findIndex(e => e.id === id) : -1; return i < 0 ? "#8E8E93" : EMP_C[i % EMP_C.length] }
+/** couleurs salarié · palette système iOS, stable par id */
+export const EMP_C = ["#0A84FF", "#30D158", "#FF9F0A", "#FF375F", "#BF5AF2", "#64D2FF", "#FFD60A"]
+const empIdx = (emps: Employe[], id?: string | null) => {
+  if (!id) return -1
+  const i = emps.findIndex(e => e.id === id)
+  if (i >= 0) return i
+  let h = 0
+  for (let j = 0; j < id.length; j++) h = (h * 31 + id.charCodeAt(j)) >>> 0
+  return h % EMP_C.length
+}
+export const empColor = (emps: Employe[], id?: string | null) => empIdx(emps, id) < 0 ? "#8E8E93" : EMP_C[empIdx(emps, id) % EMP_C.length]
+const empFill = (c: string) => { const n = c.replace("#", ""); const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16); return `rgba(${r},${g},${b},.18)` }
+const ov = (a: Ev, b: Ev) => a.start < b.start + b.dur && b.start < a.start + a.dur
+type Lay = { e: Ev; col: number; n: number }
+function layoutDay(events: Ev[]): Lay[] {
+  const es = [...events].sort((a, b) => a.start - b.start || b.dur - a.dur)
+  const res: Lay[] = []
+  for (const e of es) {
+    const hit = res.filter(r => ov(r.e, e))
+    const used = new Set(hit.map(r => r.col))
+    let col = 0; while (used.has(col)) col++
+    const n = Math.max(col + 1, ...hit.map(r => r.n), 1)
+    hit.forEach(r => { if (r.n < n) r.n = n })
+    res.push({ e, col, n })
+  }
+  return res
+}
 export const empShort = (e: Employe) => `${e.first_name}${e.last_name ? ` ${e.last_name[0]}.` : ""}`
 const hot = (e: Ev) => e.date === TODAY_M && e.start <= NOW_H && NOW_H < e.start + e.dur
 const city = (a?: string) => { if (!a) return ""; const m = a.match(/\d{5}\s+([^,]+)/); return (m ? m[1] : a.split(",").slice(-1)[0] || "").trim() }
@@ -90,24 +114,46 @@ export function AgWeek({ cur, evs, emps, onEv, onSlot, onMove, pill }: { cur: st
   const m0 = monOf(cur), wkend = (dd(cur).getDay() + 6) % 7 >= 5 || evs.some(e => e.kind !== "absence" && (e.date === addDays(m0, 5) || e.date === addDays(m0, 6)))
   const days = Array.from({ length: wkend ? 7 : 5 }, (_, i) => addDays(m0, i))
   const wk = evs.filter(e => days.includes(e.date) && e.kind !== "absence")
-  const h0 = Math.min(8, ...wk.map(e => Math.floor(e.start))), h1 = Math.max(18, ...wk.map(e => Math.ceil(e.start + e.dur)))
+  const h0 = wk.length ? Math.min(7, Math.floor(Math.min(...wk.map(e => e.start)))) : 7
+  const h1 = Math.max(18, wk.length ? Math.ceil(Math.max(...wk.map(e => e.start + e.dur))) : 18)
   const PH = 44, H = (h1 - h0) * PH
   const a = dd(days[0]), b = dd(days[days.length - 1]), mo = (d: Date) => d.toLocaleDateString("fr-FR", { month: "short" })
   const t = `${a.getDate()}${a.getMonth() !== b.getMonth() ? ` ${mo(a)}` : ""} – ${b.getDate()} ${mo(b)}`
   const used = emps.filter(e => wk.some(x => x.employeId === e.id))
+  const nowY = days.includes(TODAY_M) && NOW_H >= h0 && NOW_H <= h1 ? (NOW_H - h0) * PH : null
+  const EvBlk = ({ e, top, h, left, width }: { e: Ev; top: number; h: number; left: string; width: string }) => {
+    const c = empColor(emps, e.employeId), tall = h >= 34
+    return <button type="button" onClick={ev => { ev.stopPropagation(); void hapticTap(); onEv(e) }} aria-label={`${e.name}, ${hh2(e.start)}`}
+      className="absolute overflow-hidden rounded-[7px] border-0 px-1 py-[3px] text-left active:opacity-85"
+      style={{ top, height: h, left, width, background: empFill(c), boxShadow: `inset 3px 0 0 ${c}`, color: c }}>
+      <span className={`block break-words text-[13px] font-semibold leading-[15px] tracking-[-0.01em] ${tall ? "line-clamp-2" : "line-clamp-3"}`}>{e.name}</span>
+      {tall && <span className="mt-0.5 block text-[11px] font-medium leading-[13px] tabular-nums opacity-90">{hh2(e.start)}</span>}
+    </button>
+  }
   return <Swipe onMove={n => onMove(7 * n)}>
     <HRow t={t} right={pill} />
-    {used.length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-2">{used.map(e => <span key={e.id} className="flex items-center gap-1.5 text-[12px] text-[#6E6E73]"><i className="h-[7px] w-[7px] rounded-full" style={{ background: empColor(emps, e.id) }} />{e.first_name}</span>)}</div>}
+    {used.length > 0 && <div className="-mt-1 flex flex-wrap gap-x-3 gap-y-1.5 px-1 pb-3">{used.map(e => <span key={e.id} className="flex items-center gap-1.5 text-[12px] text-[#6E6E73]"><i className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: empColor(emps, e.id) }} />{e.first_name}</span>)}</div>}
     <div className="-mx-4 flex pl-10 pr-4">{days.map(x => <div key={x} className="flex h-[52px] flex-1 flex-col items-center"><span className="text-[11px] font-semibold leading-[14px] text-[#6E6E73]">{L1[(dd(x).getDay() + 6) % 7]}</span><b className={`mt-[3px] flex h-8 w-8 items-center justify-center rounded-full text-[17px] leading-none ${x === TODAY_M ? "bg-[#000] font-semibold text-[#fff]" : "font-medium text-[#000]"}`}>{dd(x).getDate()}</b></div>)}</div>
     <div className="relative -mx-4 ml-6 mr-0 mt-1.5 pl-4 pr-4" style={{ height: H + 8 }}>
-      <div className="relative ml-0 h-full" style={{ marginLeft: 0 }}>
-        {Array.from({ length: (h1 - h0) + 1 }, (_, i) => <div key={i} className="absolute -left-8 right-0 h-[.5px] bg-[rgba(60,60,67,.10)]" style={{ top: i * PH }}>{i % 2 === 0 && <em className="absolute -top-[7px] left-0 bg-[#fff] pr-[5px] text-[11px] not-italic tabular-nums text-[#8E8E93]">{hh2(h0 + i)}</em>}</div>)}
-        <div className="absolute inset-0 flex">{days.map(x => <div key={x} className="relative h-full flex-1" onClick={ev => { const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); const h = h0 + Math.floor(((ev.clientY - r.top) / PH) * 2) / 2; onSlot(x, h) }}>
-          {wk.filter(e => e.date === x).map(e => { const c = empColor(emps, e.employeId)
-            return <button key={e.id} type="button" onClick={ev => { ev.stopPropagation(); void hapticTap(); onEv(e) }} aria-label={`${e.name}, ${hh2(e.start)}`} className="absolute left-[3px] right-[3px] overflow-hidden rounded-[8px] pl-2 pr-0.5 pt-[5px] text-left" style={{ top: (e.start - h0) * PH + 1.5, height: Math.max(22, e.dur * PH - 3), background: `${c}22`, boxShadow: `inset 2.5px 0 0 ${c}` }}>
-              <b className="block truncate text-[12.5px] font-semibold leading-4 text-[#000]">{e.name.split(" ")[0]}</b><i className="mt-px block text-[11px] not-italic leading-[14px] tabular-nums text-[#6E6E73]">{hh2(e.start)}</i>
-            </button> })}
-        </div>)}</div>
+      <div className="relative ml-0 h-full">
+        {Array.from({ length: h1 - h0 + 1 }, (_, i) => <div key={i} className="absolute -left-8 right-0 h-[.5px] bg-[rgba(60,60,67,.14)]" style={{ top: i * PH }}>
+          <em className="absolute -top-[7px] left-0 bg-[#fff] pr-[5px] text-[11px] not-italic tabular-nums text-[#8E8E93]">{hh2(h0 + i)}</em>
+        </div>)}
+        <div className="absolute inset-0 flex">{days.map(x => {
+          const laid = layoutDay(wk.filter(e => e.date === x))
+          const today = x === TODAY_M
+          return <div key={x} className="relative h-full flex-1 border-l border-[rgba(60,60,67,.08)] first:border-l-0" style={today ? { background: "rgba(10,132,255,.06)" } : undefined}
+            onClick={ev => { const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); const h = h0 + Math.floor(((ev.clientY - r.top) / PH) * 4) / 4; onSlot(x, h) }}>
+            {nowY !== null && today && <div aria-hidden className="pointer-events-none absolute left-0 right-0 z-20 flex items-center" style={{ top: nowY }}>
+              <span className="-ml-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-[#FF3B30]" /><span className="h-[2px] flex-1 bg-[#FF3B30]" />
+            </div>}
+            {laid.map(({ e, col, n }) => {
+              const top = (e.start - h0) * PH + 1, h = Math.max(18, e.dur * PH - 2)
+              const gap = 2, w = `calc((100% - ${(n - 1) * gap}px) / ${n})`, left = n === 1 ? "2px" : `calc(2px + ${col} * ((100% - ${(n - 1) * gap}px) / ${n} + ${gap}px))`
+              return <EvBlk key={e.id} e={e} top={top} h={h} left={left} width={w} />
+            })}
+          </div>
+        })}</div>
       </div>
     </div>
   </Swipe>
