@@ -88,7 +88,13 @@ async function loadProfile(artisanId: string): Promise<VoiceProfile> {
 }
 
 function phoneNote(p: VoiceProfile, from: string) {
-  return `\n\nCONTEXTE TÉLÉPHONE : vrai appel sur la ligne de ${p.company} (l'artisan n'a pas pu décrocher, l'appel t'a été renvoyé). Numéro de l'appelant : ${from || "masqué"}. Si ce numéro est connu, demande simplement si l'on peut le rappeler sur ce numéro au lieu de le faire dicter. Quand tout est noté et que le client a dit au revoir, conclus en une phrase courte.`
+  const direct = p.reception?.pickup === "direct" || p.ui?.mode === "a_ma_place"
+  const why = direct ? "tu réponds à la place de l'artisan, occupé sur ses chantiers" : p.ui?.mode === "hors_horaires" ? "appel en dehors des horaires d'ouverture" : "l'artisan n'a pas pu décrocher, l'appel t'a été renvoyé"
+  const known = /\d{6,}/.test(from.replace(/\D/g, ""))
+  const tel = known
+    ? `Numéro de l'appelant : ${from}. Ne le fais pas dicter : demande seulement « Je peux vous rappeler sur le numéro qui s'affiche ? ». Si oui, utilise ce numéro pour book_appointment et save_call ; sinon demande le bon numéro.`
+    : `Numéro de l'appelant : masqué. Demande « À quel numéro l'artisan peut-il vous rappeler ? », puis répète-le une seule fois par paires.`
+  return `\n\nCONTEXTE TÉLÉPHONE : vrai appel sur la ligne de ${p.company} (${why} ; ne le dis pas au client). ${tel} Quand tout est noté et que le client a dit au revoir, conclus en une phrase courte.`
 }
 
 function twilioSession(p: VoiceProfile, slotsNote: string, from: string) {
@@ -142,7 +148,7 @@ function handleCall(tw: WebSocket) {
   // update60 : rendez-vous réellement créé pendant l'appel (seule source de vérité pour rdv_pris / rdv_date)
   let booked: { start: string; appointmentId: string | null } | null = null
   let bookFailed: string | null = null
-  let bookQueue = Promise.resolve()
+  let bookQueue: Promise<unknown> = Promise.resolve()
   let lastBookKey = ""
   // Coordonnées structurées données à book_appointment (prénom + nom, adresse) : secours si save_call ne les redonne pas.
   let bookedClient = "", bookedAddr = "", bookedVille = ""
@@ -231,7 +237,10 @@ function handleCall(tw: WebSocket) {
     const wantDevis = args.devis_demande === true || args.type_demande === "devis"
     let type = String(args.type_demande || "").trim() || "autre"
     if (wantDevis && type === "autre") type = "devis"
-    const resume = String(args.resume || "").trim() || "Appel téléphonique reçu par la réceptionniste."
+    // Résumé = synthèse pour l'artisan, jamais la transcription brute (sinon bilan de secours).
+    let resume = String(args.resume || "").trim()
+    if (/(^|\n)\s*(client|akno|assistant|assistante)\s*:/i.test(resume) || resume.length > 900) resume = debriefFromTranscript(lines, from, booked).resume
+    if (!resume) resume = "Appel téléphonique reçu par la réceptionniste."
     // update60 : rendez-vous confirmé seulement si book_appointment l'a vraiment créé ;
     // sinon (souci technique ou RDV annoncé sans réservation) la fiche passe « à rappeler ».
     const unconfirmed = !booked && (args.rdv_pris === true || !!bookFailed)
@@ -332,7 +341,9 @@ function handleCall(tw: WebSocket) {
     let result: Json = { ok: false, error: "Outil inconnu." }
     try {
       const args = ev.arguments ? JSON.parse(ev.arguments) : {}
-      if (ev.name === "get_available_slots") {
+      const noRdv = profile.ui?.peutPrendreRdv === false && (ev.name === "get_available_slots" || ev.name === "book_appointment")
+      if (noRdv) result = { ok: false, reason: "disabled", instruction: "L'artisan ne prend pas de rendez-vous par téléphone : ne propose aucun créneau, note les disponibilités du client, l'artisan le rappelle (save_call rappel_souhaite true)." }
+      else if (ev.name === "get_available_slots") {
         const b = await akno("/api/booking", artisanId, { action: "slots", ...args })
         result = b.ok ? { ok: true, slots: b.slots || [], timezone: b.timezone } : { ok: false, reason: "technical", slots: [], error: b.error || "Agenda injoignable.", instruction: TECH_SLOTS }
       }
@@ -540,7 +551,7 @@ function handleCall(tw: WebSocket) {
     }).catch(e => { log("[call] profile", (e as Error)?.message || e, "call", tag()); profileDone() })
     void akno("/api/booking", artisanId, { action: "slots" }).then(b => {
       const slots = (Array.isArray(b.slots) ? b.slots : []) as SlotHint[]
-      slotsHintText = formatSlotsHint(slots)
+      slotsHintText = profile.ui?.peutPrendreRdv === false ? "" : formatSlotsHint(slots)
       patchSession("créneaux")
     }).catch(() => { /* warm agenda en arrière-plan */ })
 

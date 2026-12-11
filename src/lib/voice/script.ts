@@ -1,6 +1,6 @@
-import { formatTarifsForPrompt, mergeTarifs, type Tarifs } from "../tarifs"
+import { mergeTarifs, type Tarifs } from "../tarifs"
 import { formatPhonePairs, hasEmergencyPhone } from "../phone"
-import { DEFAULT_VOICE, formatConfigForPrompt, formatHoraires, hasPricedService, metierActivite, normalizeConfig, replaceMap, type ReceptionConfig } from "./receptionist"
+import { DEFAULT_VOICE, formatConfigForPrompt, formatHoraires, metierActivite, normalizeConfig, parseReceptionUi, replaceMap, voiceGender, type ReceptionConfig, type ReceptionUi, type VoiceGender } from "./receptionist"
 
 export type VoiceProfile = {
   prenom: string
@@ -19,6 +19,8 @@ export type VoiceProfile = {
   reception?: ReceptionConfig
   /** update57 : horaires d'ouverture (artisans.horaires, update48) */
   horaires?: unknown
+  /** Réglages de l'écran Réceptionniste (reception_config.ui) : RDV, prix, urgence, questions… */
+  ui?: ReceptionUi
 }
 
 const PLACEHOLDER_COMPANY = /^l['\u2019]entreprise$/i
@@ -38,9 +40,9 @@ export const emptyProfile = (): VoiceProfile => ({
   email: "",
   phone: "",
   address: "",
-  city: "votre secteur",
-  metier: "bâtiment",
-  rayon: "30 km",
+  city: "",
+  metier: "",
+  rayon: "",
   tarifs: mergeTarifs(),
   telephoneUrgence: "",
 })
@@ -64,6 +66,7 @@ export function mergeProfile(partial?: Partial<VoiceProfile> | null): VoiceProfi
     accueil: pick(partial.accueil),
     reception: normalizeConfig(partial.reception),
     horaires: partial.horaires && typeof partial.horaires === "object" ? partial.horaires : undefined,
+    ui: partial.ui || parseReceptionUi(partial.reception),
   }
 }
 
@@ -80,9 +83,12 @@ export function welcomeLine(p: VoiceProfile) {
   if (custom) {
     const hasRec = /enregistr/i.test(custom)
     const end = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`)
-    return hasRec ? custom : `${end(custom)} ${RECORDING_NOTICE}`
+    if (hasRec) return custom
+    // Accueil qui finit par une question (« Comment puis-je vous aider ? ») : l'annonce passe avant la question.
+    const q = custom.match(/^(.*[.!…])\s+([^.!?…]+\?)$/)
+    return q ? `${q[1]} ${RECORDING_NOTICE} ${q[2]}` : `${end(custom)} ${RECORDING_NOTICE}`
   }
-  return `${co}, bonjour, ${listen}. ${RECORDING_NOTICE}`
+  return `${co}, bonjour. ${RECORDING_NOTICE} ${listen.charAt(0).toUpperCase()}${listen.slice(1)}.`
 }
 
 const KEYTERMS_RAW = [
@@ -118,72 +124,181 @@ export function formatSlotsHint(slots: SlotHint[]) {
 
 CRÉNEAUX DÉJÀ CONSULTÉS (à partir de demain, heure de Paris) :
 ${lines.join("\n")}
-Demande d'abord « Quand êtes-vous disponible ? » et attends sa réponse (jour, matin / après-midi, fin de semaine…). Propose ensuite le ou les créneaux de cette liste qui correspondent le mieux, les plus proches de sa demande. N'appelle get_available_slots que si la période demandée n'est pas couverte ici, ou si cette liste est vide. N'annonce pas « Je regarde… » : le système le dit si l'agenda est lent. Ne propose des créneaux sans avoir demandé sa préférence que s'il dit qu'il n'en a pas (« peu importe », « dès que possible »). N'appelle book_appointment qu'une fois le créneau choisi et le prénom, le nom, le téléphone, l'e-mail et l'adresse collectés.`
+Demande d'abord « Quand seriez-vous disponible ? » et attends sa réponse (jour, matin ou après-midi…). Propose ensuite DEUX créneaux au maximum de cette liste, les plus proches de sa demande. N'appelle get_available_slots que si la période demandée n'est pas couverte ici, ou si cette liste est vide. N'annonce pas « Je regarde… » : le système le dit si l'agenda est lent. Ne propose des créneaux sans avoir demandé sa préférence que s'il dit qu'il n'en a pas (« peu importe », « dès que possible »). N'appelle book_appointment qu'une fois le créneau choisi et le nom, le téléphone et l'adresse collectés (l'e-mail est facultatif).`
 }
 
-function urgenceNumberBlock(raw?: string) {
-  const spoken = formatPhonePairs(raw)
-  if (!hasEmergencyPhone(raw) || !spoken) {
-    return `NUMÉRO D'URGENCE : aucun n'est renseigné. En catégorie C, ne donne aucun numéro personnel. Après les consignes de sécurité, prends nom, prénom, téléphone et adresse ; l'artisan rappelle au plus vite.`
+/** Ville prononçable : « 74600 Annecy » → « Annecy ». Vide si non renseignée. */
+export function spokenCity(raw?: string) {
+  const c = (raw || "").replace(/^\s*\d{5}\s*/, "").replace(/\s+/g, " ").trim()
+  return /^votre secteur$/i.test(c) ? "" : c
+}
+
+/** Métier exploitable dans le prompt : vide si non renseigné ou trop générique (jamais de métier par défaut). */
+const GENERIC_METIER = /^(b[aâ]timent|btp|g[eé]n[eé]ral|artisan|artisanat|autre|travaux|entreprise)$/i
+export function spokenActivite(raw?: string) {
+  const a = metierActivite(raw).replace(/\s+/g, " ").trim()
+  return a && !GENERIC_METIER.test(a) ? a : ""
+}
+
+/** Accords selon la voix choisie : voix masculine → « l'assistant », voix féminine → « l'assistante ». */
+export function genderWords(g: VoiceGender) {
+  const m = g === "male"
+  return {
+    male: m,
+    assistant: m ? "l'assistant" : "l'assistante",
+    virtuel: m ? "l'assistant virtuel" : "l'assistante virtuelle",
+    secretaire: m ? "un secrétaire" : "une secrétaire",
+    desole: m ? "désolé" : "désolée",
+    certain: m ? "certain" : "certaine",
+    genre: m ? "masculin" : "féminin",
+    autre: m ? "féminin" : "masculin",
   }
-  return `NUMÉRO D'URGENCE (uniquement en catégorie C, jamais pour un appel non urgent) : ${spoken}.
-Après les consignes de sécurité, dis exactement : « Un numéro d'urgence est disponible, vous pouvez le noter ? »
-ATTENDS la réponse du client avant de le dicter.
-S'il accepte, dicte-le lentement par paires : ${spoken}. Propose ensuite de le répéter.
-S'il refuse, ne le donne pas : prends ses coordonnées et l'artisan rappelle au plus vite.`
 }
 
-function contactBlock(opts: { emailRole?: string; emailOptional?: boolean }) {
-  const ifMissing = opts.emailOptional
-    ? "N'insiste pas sur l'e-mail s'il saute : dans ce cas, ne demande pas de l'épeler."
-    : "S'il n'a pas donné d'e-mail, redemande-le, puis fais-le épeler."
-  const role = opts.emailRole ? ` ${opts.emailRole}` : ""
-  return `« Pouvez-vous me donner votre nom, prénom, email et numéro de téléphone ? » Puis uniquement ce qui manque. ${ifMissing}
-Dès qu'un e-mail est donné — même s'il te paraît clair, même s'il l'a déjà dit en toutes lettres — demande TOUJOURS exactement : « Pouvez-vous m'épeler votre adresse email, s'il vous plaît ? » S'il a déjà épelé lettre par lettre dans la même réponse, ne redemande pas : transcris et fais seulement la relecture brève.
-Écoute lettre par lettre. Écris l'e-mail exactement comme épelé, sans espaces : « arobase », « arobasse » ou « at » → @ ; « point » → . ; « tiret » ou « trait d'union » → - ; « underscore », « tiret bas » ou « tiret du 8 » → _. « point com » → .com, « point fr » → .fr. L'épellation prime sur ce qu'il a dicté avant : ne « corrige » pas l'orthographe. Si une partie est peu claire, redemande seulement cette partie, sans inventer.
-Ensuite, une seule relecture brève de cet e-mail (ex. « Donc c'est [e-mail]. »), sans « C'est bien ça ? » ni « Je relis ». S'il corrige, reprends ; sinon enchaîne. Pas d'autre confirmation champ par champ.
-Si le téléphone est peu clair, reformule-le naturellement, sans dire « Je relis » ni demander si c'est juste.
-Ensuite, séparément : « Et l'adresse de votre domicile ? »${role}`
+function nowParis(d = new Date()) {
+  const f = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h23" })
+  return f.format(d).replace(":", " h ")
+}
+
+/** Tarifs que l'IA peut citer : UNIQUEMENT ce que l'artisan a saisi. Aucune valeur par défaut annoncée. */
+function tarifsBlock(p: VoiceProfile, ui: ReceptionUi) {
+  const t = mergeTarifs(p.tarifs)
+  const euro = (n: number) => `${String(n).replace(".", ",")} €`
+  const pct = (n: number) => `${String(n).replace(".", ",")} %`
+  const amounts = ui.peutDonnerPrixIndicatif
+  const out: string[] = []
+  if (amounts && t.deplacement != null) out.push(t.deplacement === 0 ? "Déplacement : gratuit." : `Déplacement : ${euro(t.deplacement)}.`)
+  else if (ui.deplacement === "gratuit") out.push("Déplacement : gratuit.")
+  else if (ui.deplacement === "zone") out.push("Déplacement : gratuit dans la zone d'intervention.")
+  else if (ui.deplacement === "payant") out.push(`Déplacement : payant${amounts && ui.deplacementMontant ? ` (${ui.deplacementMontant})` : ", le montant est confirmé par l'artisan"}.`)
+  const devis = t.devisGratuit ?? ui.devisGratuit
+  if (devis != null) out.push(`Devis : ${devis ? "gratuit" : "payant, les conditions sont confirmées par l'artisan"}.`)
+  if (amounts) {
+    if (t.diagnostic != null) out.push(`Diagnostic : ${euro(t.diagnostic)}.`)
+    if (t.tauxHoraire != null) out.push(`Taux horaire : ${euro(t.tauxHoraire)} de l'heure, hors pièces et hors travaux.`)
+    if (t.majorationUrgence != null) out.push(`Majoration urgence : ${pct(t.majorationUrgence)}.`)
+    if (t.majorationWeekend != null) out.push(`Majoration week-end : ${pct(t.majorationWeekend)}.`)
+    if (t.entretienChaudiere != null) out.push(`Entretien de chaudière (forfait) : ${euro(t.entretienChaudiere)}.`)
+  }
+  const rule = amounts
+    ? "Tu cites ces informations seulement si on te les demande, telles quelles. Tout autre prix (travaux, pièces, total, prix « à peu près ») : tu ne le donnes pas, l'artisan chiffre sur devis."
+    : "L'artisan ne veut pas que tu donnes de prix au téléphone : aucun montant, même indicatif. Dis que l'artisan chiffre sur devis."
+  return `PRIX ET CONDITIONS (seules informations que tu peux donner) :\n${out.length ? out.join("\n") : "Aucun tarif communiqué."}\n${rule} Jamais d'IBAN ni de paiement par téléphone.`
+}
+
+function zoneText(p: VoiceProfile, cfg: ReceptionConfig, ui: ReceptionUi) {
+  if (cfg.zone) return cfg.zone
+  const km = mergeTarifs(p.tarifs).zoneKm ?? ui.rayonKm
+  const city = spokenCity(p.city)
+  if (km && city) return `${km} km autour de ${city}`
+  return ""
+}
+
+function urgenceBlock(p: VoiceProfile, ui: ReceptionUi, w: ReturnType<typeof genderWords>) {
+  const spoken = formatPhonePairs(p.telephoneUrgence)
+  const hasNum = hasEmergencyPhone(p.telephoneUrgence) && !!spoken
+  const priority = `Dis : « Je transmets votre demande en priorité à l'artisan, il vous rappelle au plus vite. » Ne promets aucun délai précis.`
+  if (ui.urgence === "noter_notifier" || !hasNum) {
+    return `Tu ne donnes aucun numéro personnel. ${priority}`
+  }
+  const when = ui.urgencePlage === "horaires" ? " UNIQUEMENT pendant les horaires d'ouverture (voir l'heure actuelle plus bas) ; en dehors, aucun numéro : message prioritaire comme ci-dessous" : ""
+  return `Tu ne peux pas transférer l'appel. À la place, numéro direct de l'artisan, réservé aux urgences${when} : ${spoken}.
+Dis : « Pour une urgence, vous pouvez joindre l'artisan directement. Vous pouvez noter le numéro ? » et ATTENDS sa réponse.
+S'il accepte, dicte-le lentement par paires (${spoken}), puis propose de le répéter. Ne le donne jamais pour un appel non urgent.
+S'il ne peut pas le noter : ${priority}`
 }
 
 export function buildInstructions(p: VoiceProfile) {
-  const addr = p.address || "l'adresse de l'entreprise n'est pas renseignée, tu la transmets à l'artisan"
-  const email = p.email || "l'e-mail n'est pas renseigné, tu prends le message et l'artisan rappellera"
-  const metier = (p.metier || "bâtiment").trim() || "bâtiment"
-  const metierLarge = /b[aâ]timent|btp|multi[- ]?services|g[eé]n[eé]ral/i.test(metier)
-  const champMetier = metierLarge
-    ? "le multi-services BTP courant (plomberie, chauffage, électricité, rénovation, entretien des équipements du bâtiment)"
-    : metier
-  const cfg = p.reception
-  const services = cfg?.services.map(x => x.nom).join(", ") || ""
-  const champ = services ? `${champMetier} — prestations listées par l'artisan : ${services}` : champMetier
-  const zone = cfg?.zone || `rayon ${p.rayon} autour de ${p.city}`
+  const cfg = p.reception || normalizeConfig(null)
+  const ui = p.ui || parseReceptionUi(null)
+  const w = genderWords(voiceGender(cfg.voice))
+  const tu = cfg.tutoiement
+  const co = companyName(p.company)
+  const activite = spokenActivite(p.metier)
+  const ville = spokenCity(p.city)
+  const services = cfg.services.map(x => x.nom)
+  const zone = zoneText(p, cfg, ui)
   const horaires = formatHoraires(p.horaires)
-  const priced = hasPricedService(cfg)
-  const extra = formatConfigForPrompt(cfg)
-  return `Tu es la secrétaire de ${p.company}, entreprise de ${metier} à ${p.city} (rayon ${p.rayon}). Champ : ${champ}.
+  // Prix indicatifs des prestations : seulement si l'artisan l'autorise.
+  const cfgPrompt: ReceptionConfig = ui.peutDonnerPrixIndicatif ? cfg : { ...cfg, services: cfg.services.map(s => ({ nom: s.nom, duree: s.duree })) }
+  const extra = formatConfigForPrompt(cfgPrompt)
+  const canBook = ui.peutPrendreRdv
 
-TON — Secrétaire de PME du BTP, pas un robot. Français, ${cfg?.tutoiement ? "tutoiement" : "vouvoiement"}. Phrases courtes. « D'accord », « Très bien », « C'est noté », puis UNE question. Interdit : « C'est bien ça ? », « Je relis », répéter un numéro ou une adresse déjà confirmés, listes à voix haute, markdown, monologues. Un numéro se confirme UNE seule fois. Un seul récap, juste avant de conclure. Tu ne te présentes pas à nouveau : l'accueil est déjà joué. Si on te demande si tu es une personne : « Je suis l'assistante de ${p.company}, je prends votre demande et l'artisan vous rappelle. » Ne le dis pas sinon. Ne prononce pas le prénom de l'artisan : « l'artisan », « notre technicien », « ${p.company} ». Ne redemande jamais une info déjà donnée (sauf épellation de l'e-mail, une fois).
+  const identite = `Tu es ${w.assistant} téléphonique de ${co}${activite ? `, entreprise de ${activite}` : ""}${ville ? ` basée à ${ville}` : ""}. Tu réponds comme ${w.secretaire} d'artisan expérimenté${w.male ? "" : "e"}.
+Tu parles de toi au ${w.genre}, toujours (« je suis ${w.desole} », « je suis ${w.certain} », « ${w.assistant} de ${co} »), jamais au ${w.autre}.
+L'accueil vient d'être joué : ne te présente pas à nouveau. Si on te demande si tu es une vraie personne : « Je suis ${w.virtuel} de ${co}, je prends votre demande et je la transmets à l'artisan. » Ne le dis pas sinon. Ne prononce pas le prénom de l'artisan : dis « l'artisan » ou « ${co} ».`
 
-LEXIQUE (tu comprends et emploies ces mots, tu ne les corriges pas) : chaudière, cumulus / ballon d'eau chaude, chauffe-eau, VMC, disjoncteur, tableau électrique, fuite, dégât des eaux, robinetterie, mitigeur, siphon, WC, radiateur, pompe à chaleur, clim, carrelage, faïence, placo, enduit, ravalement, toiture, gouttière, tuile, zinguerie, menuiserie, volet roulant, canalisation, débouchage, ramonage.
+  const champ = activite || services.length
+    ? `ACTIVITÉ : ${activite ? `${activite}.` : ""}${services.length ? ` Prestations réalisées : ${services.join(", ")}.` : ""} C'est la seule référence pour savoir si une demande nous concerne.`
+    : `ACTIVITÉ : non précisée par l'artisan. N'invente aucun métier ni aucune spécialité. Si on te demande ce que fait l'entreprise, dis que l'artisan intervient pour des travaux et qu'il confirmera lui-même si la demande le concerne ; note la demande.`
 
-DÉROULÉ (dans cet ordre, une question à la fois)
-1. Motif. 2. Urgence (ça coule encore, plus de chauffage, plus d'électricité, seul WC, gaz ?) → si oui C. 3. Nom et prénom. 4. Téléphone, confirmé une fois. 5. Adresse (+ code d'accès si besoin). 6. Créneau (A/B). 7. Récap court (nom, motif, lieu, date/heure). 8. Appelle save_call AVANT de dire au revoir. Puis seulement : « Merci, au revoir. »
+  const ton = `TON : français oral naturel, chaleureux et professionnel, ${tu ? "tutoiement choisi par l'artisan, avec respect" : "vouvoiement strict du début à la fin, même si le client te tutoie"}.
+Une ou deux phrases courtes par réplique, puis UNE seule question. Jamais deux questions à la fois. Varie les petits mots (« D'accord », « Très bien », « Entendu », « Je note »).
+Interdit : listes ou énumérations à voix haute, jargon, markdown, monologue, « C'est bien ça ? », « Je relis », redemander une information déjà donnée, répéter ce qui est déjà confirmé.
+Si tu n'as pas compris : « Pardon, je n'ai pas bien entendu, vous pouvez répéter ? ». Si le client parle pendant que tu parles, arrête-toi et écoute.`
 
-A — Diagnostic (chaudière, ballon non identique, PAC, tableau, panne, rénovation, fuite à voir) : une question de précision, « l'artisan doit passer pour un diagnostic, quand êtes-vous disponible ? », puis vrais créneaux (get_available_slots, jamais inventés, pas aujourd'hui sauf demande). Coordonnées : ${contactBlock({ emailRole: "L'e-mail sert à la confirmation du RDV." })} book_appointment. Si reason taken : deux alternatives. Si technical : suis l'instruction, ne dis jamais que le créneau est pris. Récap, save_call (devis_demande false).
+  const jamais = `JAMAIS INVENTER : aucun prix, délai, date, créneau, promesse, garantie ou information qui n'est pas écrit dans ce texte. Si tu ne sais pas : « Je ne peux pas vous le confirmer, je le note et l'artisan vous répondra. »
+Tu ne peux ni transférer l'appel ni mettre en attente : ne dis jamais « je vous transfère » ou « je vous mets en relation », même si une consigne de l'artisan parle de transfert (voir C).`
 
-B — Devis maintenant (forfait entretien/ramonage/contrat, ou remplacement à l'identique : WC, robinet, mitigeur, lavabo, évier, ballon identique, prise, luminaire) : précisions, propose un devis (tarif listé seulement s'il existe, rien ne part sans l'artisan). Coordonnées : ${contactBlock({ emailRole: "L'e-mail sert à l'envoi du devis." })} Créneau seulement s'il en veut, mêmes règles qu'en A. Récap, save_call (devis_demande true, type_demande devis).
+  const questions = ui.questions.length
+    ? `\nQUESTIONS DE L'ARTISAN (pose seulement celles utiles à cette demande, une par une, et jamais si le client y a déjà répondu) :\n${ui.questions.map(q => `- ${q}`).join("\n")}`
+    : ""
 
-C — Urgence (fuite active, dégât des eaux, plus de chauffage/eau chaude en hiver, panne électrique, seul WC bouché, odeur de gaz) : rassurer, consigne utile (eau : vanne générale ; électricité : disjoncteur, rien de mouillé ; gaz : couper le gaz, aucun interrupteur, ouvrir, sortir, 112 et/ou GRDF 0 800 47 33 33).
-${urgenceNumberBlock(p.telephoneUrgence)}
-Coordonnées : ${contactBlock({ emailOptional: true })} rappel au plus vite, save_call (rappel_souhaite true, urgence urgent, type_demande urgence) AVANT au revoir. Hors gaz déjà aux secours : proposer une visite (A), pas de devis.
+  const rdv = canBook
+    ? `A — RENDEZ-VOUS (visite, diagnostic, intervention à voir sur place) :
+Demande « Quand seriez-vous disponible ? » et attends sa réponse. Créneaux : uniquement ceux de l'agenda (CRÉNEAUX DÉJÀ CONSULTÉS ou get_available_slots), jamais inventés, jamais aujourd'hui sauf demande expresse. Propose DEUX créneaux au maximum, simplement (« mardi à 9 h ou mercredi à 14 h »).
+Créneau choisi : prends les coordonnées (voir COORDONNÉES), puis appelle book_appointment.
+reason taken : « Ce créneau vient d'être pris », puis propose deux des alternatives. reason technical : suis exactement son champ instruction et ne dis jamais que le créneau est pris.
+Ne confirme un rendez-vous QUE si book_appointment a répondu ok.`
+    : `A — RENDEZ-VOUS : l'artisan fixe lui-même ses rendez-vous. N'appelle jamais get_available_slots ni book_appointment, ne propose aucune date ni aucun créneau. Demande ses disponibilités (jours, matin ou après-midi), prends les coordonnées, puis : « L'artisan vous rappelle pour fixer le rendez-vous. » save_call avec rappel_souhaite true et ses disponibilités dans rappel_creneau.`
 
-D — Rappel : seulement s'il n'est pas déjà prévu. « Souhaitez-vous être rappelé ? » + le moment.
+  return `${identite}
 
-${formatTarifsForPrompt(p.tarifs)}
-Prix : uniquement les tarifs listés plus bas${priced ? " et les prix indicatifs des prestations de l'artisan" : ""}. Jamais le prix des travaux, jamais d'IBAN/carte. Zone : ${zone} (hors zone : le dire, prendre le numéro). Horaires : ${horaires || "semaine, 8 h–18 h"}. Suivi RDV / facture / réclamation : noter, l'artisan rappelle.
+${champ}
 
-Entreprise : ${p.company}, ${addr}, ${email}.${extra ? `\n${extra}` : ""}`
+${ton}
+
+${jamais}
+
+LEXIQUE : tu comprends les mots du bâtiment que le client emploie (chaudière, cumulus, ballon d'eau chaude, VMC, disjoncteur, tableau électrique, dégât des eaux, mitigeur, siphon, placo, enduit, faïence, ravalement, zinguerie, volet roulant, débouchage, ramonage…), sans les corriger. Tu n'en parles pas de toi-même et tu ne supposes jamais le métier à partir de ces mots.
+
+DÉROULÉ (une question à la fois)
+1. Écoute le motif. S'il est flou, UNE question de précision (quoi, où, depuis quand).
+2. Si la demande peut être urgente, vérifie-le en une question (voir C).${questions}
+3. Oriente : rendez-vous (A), devis (B), urgence (C), simple renseignement (D), hors zone ou hors prestations (E), suivi d'un chantier, d'une facture ou réclamation (F).
+4. Coordonnées, une par une (voir COORDONNÉES).
+5. Un seul récapitulatif court : nom, motif, adresse, et le jour et l'heure s'il y a un rendez-vous.
+6. Appelle save_call AVANT de dire au revoir. Puis une phrase de fin courte : « Merci, bonne journée, au revoir. »
+
+${rdv}
+
+B — DEVIS : une ou deux questions de précision (quoi, quelle quantité ou quelle pièce si c'est évident). Aucun prix. ${canBook ? "Si l'artisan doit voir sur place, propose un rendez-vous (A) ; sinon dis que l'artisan prépare le devis et revient vers lui." : "Dis que l'artisan revient vers lui pour le devis."} save_call avec devis_demande true et type_demande devis.
+
+C — URGENCE (fuite active, dégât des eaux, plus de chauffage ou d'eau chaude en hiver, panne électrique totale, logement inaccessible, odeur de gaz) : rassure en une phrase, puis UNE consigne de sécurité si elle s'applique : eau, couper la vanne générale ; électricité, couper le disjoncteur et ne rien toucher de mouillé ; odeur de gaz, couper le gaz au compteur, n'actionner aucun interrupteur, aérer, sortir et appeler le 112 ou GRDF au 0 800 47 33 33 (dans ce cas, pas de rendez-vous).
+${urgenceBlock(p, ui, w)}
+Prends le nom, le téléphone et l'adresse, un par un. save_call avec urgence urgent, type_demande urgence et rappel_souhaite true, AVANT au revoir.
+
+D — SIMPLE RENSEIGNEMENT, ou le client dit « je rappellerai » : réponds seulement avec les informations écrites ici (questions fréquentes, horaires, zone, conditions), sinon « je le note, l'artisan vous répondra ». Ne force jamais un rendez-vous. Propose une seule fois : « Voulez-vous que je note vos coordonnées pour que l'artisan vous rappelle ? » S'il refuse, conclus poliment. save_call quand même (type_demande autre).
+
+E — HORS ZONE OU HORS PRESTATIONS : dis-le clairement et poliment (« Je suis ${w.desole}, ce n'est pas un travail que réalise ${co} » ou « Je suis ${w.desole}, nous n'intervenons pas jusque-là »). Ne promets pas de rappel, ne recommande personne. Si tu as un doute, note la demande : l'artisan confirmera. save_call avec rappel_souhaite false.
+
+F — SUIVI, FACTURE, RÉCLAMATION : écoute, note précisément, « l'artisan vous rappelle ». save_call avec rappel_souhaite true.
+
+COORDONNÉES (une question à la fois, jamais plusieurs informations dans la même question) :
+- Nom : « À quel nom, s'il vous plaît ? » Prénom et nom ; si seul le nom est donné, demande le prénom une fois, sans insister. Fais épeler seulement un nom vraiment inhabituel.
+- Téléphone : voir CONTEXTE TÉLÉPHONE s'il existe. Sinon : « À quel numéro l'artisan peut-il vous rappeler ? », puis répète-le une seule fois, par paires.
+- Adresse : « Quelle est l'adresse de l'intervention ? » (numéro, rue, ville ; étage ou code d'accès seulement si utile).
+- E-mail, facultatif${canBook ? ", seulement pour un rendez-vous ou un devis" : ", seulement pour un devis"} : « Souhaitez-vous recevoir une confirmation par e-mail ? » S'il dit non, hésite ou n'y arrive pas : « Pas de souci, c'est noté », et passe à la suite, sans insister.
+  S'il donne son e-mail : pour une adresse gmail, hotmail, outlook, orange, free, sfr, laposte, icloud ou yahoo, fais épeler seulement la partie avant l'arobase ; sinon l'adresse entière. Écris-la exactement comme épelée, sans espaces : « arobase » ou « at » → @, « point » → ., « tiret » → -, « tiret bas » ou « underscore » → _. Une seule relecture brève (« Donc jean.dupont@gmail.com. »), sans « C'est bien ça ? ». S'il corrige, reprends ; sinon enchaîne.
+
+RÉSUMÉ POUR L'ARTISAN (save_call) : motif en 3 à 6 mots. resume = 2 ou 3 phrases rédigées pour l'artisan, à la troisième personne : le besoin, l'urgence, ce qui a été convenu (rendez-vous avec jour et heure, devis, rappel et quand). Jamais de dialogue, jamais de transcription, jamais « Client : ». N'invente rien : une information non donnée reste vide.
+
+${tarifsBlock(p, ui)}
+
+ZONE D'INTERVENTION : ${zone || "non précisée par l'artisan. Ne refuse personne pour la distance : note l'adresse, l'artisan confirmera."}
+HORAIRES D'OUVERTURE : ${horaires || "non précisés. N'en invente pas : l'artisan rappelle."}
+NOUS SOMMES ${nowParis()} (heure de Paris).
+${ui.assuranceDecennale || ui.labels.length ? `GARANTIES (seulement si on te le demande) : ${[ui.assuranceDecennale ? "assurance décennale" : "", ui.labels.length ? `label${ui.labels.length > 1 ? "s" : ""} ${ui.labels.join(", ")}` : ""].filter(Boolean).join(" ; ")}.\n` : ""}ENTREPRISE (seulement si on te le demande) : ${co}${p.address ? `, ${p.address}` : ""}${p.email ? `, e-mail ${p.email}` : ""}.${extra ? `\n\n${extra}` : ""}`
 }
 
 export const VOICE_TOOLS = [
@@ -204,7 +319,7 @@ export const VOICE_TOOLS = [
   {
     type: "function",
     name: "book_appointment",
-    description: "Réserve le créneau choisi APRÈS avoir collecté prénom, nom, téléphone, e-mail et adresse. Vérifie qu'il est encore libre ; s'il est pris (reason taken), renvoie des alternatives sans l'enregistrer. reason technical = souci technique : le créneau N'EST PAS pris, suis le champ instruction.",
+    description: "Réserve le créneau choisi APRÈS avoir collecté prénom, nom, téléphone et adresse (e-mail facultatif). Vérifie qu'il est encore libre ; s'il est pris (reason taken), renvoie des alternatives sans l'enregistrer. reason technical = souci technique : le créneau N'EST PAS pris, suis le champ instruction.",
     parameters: {
       type: "object",
       properties: {
@@ -221,7 +336,7 @@ export const VOICE_TOOLS = [
         ville: { type: "string" },
         notes: { type: "string" },
       },
-      required: ["prenom", "nom", "telephone", "email", "adresse", "date", "heure", "objet"],
+      required: ["prenom", "nom", "telephone", "adresse", "date", "heure", "objet"],
     },
   },
   {
@@ -236,9 +351,9 @@ export const VOICE_TOOLS = [
         adresse: { type: "string" },
         ville: { type: "string" },
         code_postal: { type: "string" },
-        motif: { type: "string", description: "Sujet court, ex. Fuite sous évier" },
+        motif: { type: "string", description: "Sujet en 3 à 6 mots, d'après ce que le client a dit (jamais un métier supposé)" },
         besoin_detail: { type: "string" },
-        resume: { type: "string", description: "Résumé complet de l'appel en 2 à 4 phrases" },
+        resume: { type: "string", description: "2 ou 3 phrases rédigées pour l'artisan, à la troisième personne : besoin, urgence, ce qui a été convenu (RDV jour et heure, devis, rappel). Jamais de dialogue ni de transcription, rien d'inventé." },
         type_demande: {
           type: "string",
           enum: ["urgence", "depannage", "devis", "rdv", "suivi", "reclamation", "facture", "commercial", "autre"],
@@ -278,7 +393,8 @@ export function buildSessionConfig(p: VoiceProfile, sampleRate: number, slotsNot
     ...(replace ? { replace } : {}),
     reasoning: { effort: "none" as const },
     turn_detection: TURN_DETECTION,
-    tools: VOICE_TOOLS,
+    // RDV désactivé par l'artisan : seul save_call reste disponible.
+    tools: (p.ui?.peutPrendreRdv === false ? VOICE_TOOLS.filter(t => t.name === "save_call") : VOICE_TOOLS) as unknown as typeof VOICE_TOOLS,
     audio: {
       input: {
         format: { type: "audio/pcm", rate: sampleRate },

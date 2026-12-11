@@ -169,13 +169,15 @@ const hh = (t: string) => { const [h, m] = t.split(":"); return `${Number(h)} h$
 export function formatHoraires(raw: unknown) {
   if (!raw || typeof raw !== "object") return ""
   const h = raw as Record<string, unknown>
-  const val = (k: string) => { const v = h[k]; return Array.isArray(v) && /^\d\d:\d\d$/.test(String(v[0])) && /^\d\d:\d\d$/.test(String(v[1])) ? `${v[0]}-${v[1]}` : "" }
+  const ok = (v: unknown): v is [string, string] => Array.isArray(v) && /^\d\d:\d\d$/.test(String(v[0])) && /^\d\d:\d\d$/.test(String(v[1]))
+  // Une plage ["08:00","18:00"] ou plusieurs [["08:00","12:00"],["13:30","18:00"]] (pause déjeuner).
+  const val = (k: string) => { const v = h[k]; if (ok(v)) return `${v[0]}-${v[1]}`; return Array.isArray(v) ? v.filter(ok).map(r => `${r[0]}-${r[1]}`).join("|") : "" }
   const groups: { from: string; to: string; v: string }[] = []
   for (const [k, l] of DAYS) { const v = val(k); const g = groups[groups.length - 1]; if (g && g.v === v) g.to = l; else groups.push({ from: l, to: l, v }) }
   const open = groups.filter(g => g.v)
   if (!open.length) return ""
   const days = (g: { from: string; to: string }) => g.from === g.to ? `le ${g.from}` : `du ${g.from} au ${g.to}`
-  const parts = open.map(g => { const [a, b] = g.v.split("-"); return `${days(g)} de ${hh(a)} à ${hh(b)}` })
+  const parts = open.map(g => `${days(g)} ${g.v.split("|").map(r => { const [a, b] = r.split("-"); return `de ${hh(a)} à ${hh(b)}` }).join(" et ")}`)
   const closed = groups.filter(g => !g.v).map(g => g.from === g.to ? g.from : `du ${g.from} au ${g.to}`)
   return parts.join(", ") + (closed.length ? `, fermé ${closed.join(" et ")}` : "")
 }
@@ -212,13 +214,63 @@ export function formatConfigForPrompt(c?: ReceptionConfig | null) {
   if (c.faq.length) out.push(`QUESTIONS FRÉQUENTES (réponds avec ces réponses, reformulées naturellement et brièvement) :\n${c.faq.map(f => `Q : ${f.q}\nR : ${f.r}`).join("\n")}`)
   if (c.consignes) out.push(`CONSIGNES PARTICULIÈRES DE L'ARTISAN :\n${c.consignes}`)
   if (c.interdits) out.push(`À NE JAMAIS PROMETTRE NI DIRE (consigne absolue de l'artisan) :\n${c.interdits}`)
-  return `INFOS DE L'ARTISAN (configurées dans « Ma réceptionniste » — elles complètent les règles ci-dessus ; en cas de conflit, la sécurité (gaz, 112), l'annonce d'enregistrement, ne jamais se dire humaine, ne jamais inventer un prix ou un créneau, priment toujours) :\n\n${out.join("\n\n")}`
+  return `INFOS DE L'ARTISAN (configurées dans « Ma réceptionniste » — elles complètent les règles ci-dessus ; en cas de conflit, la sécurité (gaz, 112), l'annonce d'enregistrement, ne jamais prétendre être humain, ne jamais inventer un prix ou un créneau, priment toujours) :\n\n${out.join("\n\n")}`
 }
 
 /** session.replace (prononciation). Undefined si vide. */
 export function replaceMap(c?: ReceptionConfig | null) {
   if (!c?.prononciations.length) return undefined
   return Object.fromEntries(c.prononciations.map(p => [p.mot, p.dit]))
+}
+
+/** Genre grammatical de la voix choisie (accords « l'assistant » / « l'assistante » dans le prompt). */
+export const voiceGender = (id?: string): VoiceGender => voiceInfo(id).gender
+
+/** Réglages de l'écran « Réceptionniste » de l'app (reception_config.ui + chantier). Absent = comportement historique. */
+export type ReceptionUi = {
+  /** a_ma_place | si_pas_decroche | hors_horaires (contexte seulement) */
+  mode: string
+  peutPrendreRdv: boolean
+  peutPrendreMessage: boolean
+  peutDonnerPrixIndicatif: boolean
+  /** transfert_portable | noter_notifier | "" */
+  urgence: string
+  /** toujours | horaires | "" */
+  urgencePlage: string
+  questions: string[]
+  /** gratuit | payant | zone | "" */
+  deplacement: string
+  deplacementMontant: string
+  devisGratuit: boolean | null
+  assuranceDecennale: boolean | null
+  labels: string[]
+  rayonKm: number | null
+}
+
+const LABEL_NAMES: Record<string, string> = { rge: "RGE", qualibat: "Qualibat", qualifelec: "Qualifelec", qualipac: "QualiPAC", handibat: "Handibat" }
+
+/** Lit reception_config (jsonb brut, avec .ui et .chantier) : toujours valide, jamais d'exception. */
+export function parseReceptionUi(raw: unknown): ReceptionUi {
+  const o = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, any>
+  const u = (o.ui && typeof o.ui === "object" && !Array.isArray(o.ui) ? o.ui : {}) as Record<string, unknown>
+  const ch = (o.chantier && typeof o.chantier === "object" ? o.chantier : {}) as Record<string, unknown>
+  const bool = (v: unknown) => typeof v === "boolean" ? v : null
+  const km = Number(ch.rayon_km)
+  return {
+    mode: typeof u.mode === "string" ? u.mode : "",
+    peutPrendreRdv: u.peutPrendreRdv !== false,
+    peutPrendreMessage: u.peutPrendreMessage !== false,
+    peutDonnerPrixIndicatif: u.peutDonnerPrixIndicatif !== false,
+    urgence: u.urgence === "transfert_portable" || u.urgence === "noter_notifier" ? u.urgence : "",
+    urgencePlage: u.urgencePlage === "toujours" || u.urgencePlage === "horaires" ? u.urgencePlage : "",
+    questions: arr(u.questions).map(q => line(q, LIMITS.q)).filter(Boolean).slice(0, 8),
+    deplacement: u.deplacement === "gratuit" || u.deplacement === "payant" || u.deplacement === "zone" ? u.deplacement : "",
+    deplacementMontant: line(u.deplacementMontant, 40),
+    devisGratuit: bool(u.devisGratuit),
+    assuranceDecennale: bool(u.assuranceDecennale),
+    labels: arr(u.labels).map(l => LABEL_NAMES[String(l).toLowerCase()] || "").filter(Boolean),
+    rayonKm: Number.isFinite(km) && km > 0 ? Math.round(km) : null,
+  }
 }
 
 /** Exemples rapides pour démarrer (bouton « Ajouter des exemples »), selon le métier. */

@@ -39,29 +39,6 @@ function mergeTarifs(raw) {
     entretienChaudiere: asNumber(src.entretienChaudiere)
   };
 }
-function euro(n) {
-  return `${String(n).replace(".", ",")} \u20AC`;
-}
-function pct(n) {
-  return `+${String(n).replace(".", ",")} %`;
-}
-function formatTarifsForPrompt(raw) {
-  const t = mergeTarifs(raw);
-  const hint = (set) => set ? "tarif de l'artisan" : "indicatif, \xE0 confirmer par l'artisan";
-  const lines = [
-    "TARIFS QUE TU PEUX CITER (frais fixes uniquement \u2014 jamais le prix des travaux)",
-    `- Frais de d\xE9placement : ${euro(t.deplacement ?? DEFAULT_TARIFS.deplacement)} (${hint(t.deplacement != null)}).`,
-    t.diagnostic != null ? `- Frais de diagnostic : ${euro(t.diagnostic)} (tarif de l'artisan).` : "- Frais de diagnostic : non communiqu\xE9 \u2014 ne l'invente pas, dis que le diagnostic est \xE9tabli sur place puis chiffr\xE9 dans le devis.",
-    t.tauxHoraire != null ? `- Taux horaire : ${euro(t.tauxHoraire)} de l'heure (tarif de l'artisan, hors pi\xE8ces et hors travaux).` : "- Taux horaire : non communiqu\xE9 \u2014 ne l'invente pas.",
-    `- Devis : ${t.devisGratuit ?? DEFAULT_TARIFS.devisGratuit ? "gratuit" : "payant"} (${hint(t.devisGratuit != null)}).`,
-    `- Majoration urgence : ${pct(t.majorationUrgence ?? DEFAULT_TARIFS.majorationUrgence)} (${hint(t.majorationUrgence != null)}).`,
-    t.majorationWeekend != null ? `- Majoration week-end : ${pct(t.majorationWeekend)} (tarif de l'artisan).` : "- Majoration week-end : non communiqu\xE9e \u2014 ne l'invente pas.",
-    `- Zone d'intervention : ${t.zoneKm ?? DEFAULT_TARIFS.zoneKm} km (${hint(t.zoneKm != null)}).`,
-    t.entretienChaudiere != null ? `- Entretien chaudi\xE8re (forfait) : ${euro(t.entretienChaudiere)} (tarif de l'artisan).` : "- Entretien chaudi\xE8re : pas de forfait communiqu\xE9 \u2014 ne l'invente pas ; pour un entretien ou un contrat (cat\xE9gorie B), propose un devis \xE0 valider par l'artisan, sans visite de diagnostic.",
-    "Tu peux citer ces frais fixes si on te les demande. Tu ne chiffres jamais les travaux, pi\xE8ces, main-d'\u0153uvre hors taux horaire indiqu\xE9, ni un total d'intervention."
-  ];
-  return lines.join("\n");
-}
 
 // ../src/lib/phone.ts
 function digitsFr(raw) {
@@ -116,6 +93,7 @@ var DEFAULT_VOICE = "ara";
 var ALLOWED_VOICE_IDS = new Set(VOICES.map((v) => v.id));
 var VOICE_IDS = ALLOWED_VOICE_IDS;
 var isVoiceId = (v) => typeof v === "string" && VOICE_IDS.has(v.toLowerCase());
+var voiceInfo = (id) => VOICES.find((v) => v.id === (id || "").toLowerCase()) || VOICES.find((v) => v.id === DEFAULT_VOICE);
 var DEFAULT_PICKUP = "fallback";
 var LIMITS = { presentation: 600, services: 20, nom: 80, prix: 40, duree: 40, zone: 200, disponibilites: 300, urgences: 500, interdits: 500, faq: 12, q: 160, r: 400, consignes: 1200, prononciations: 10, mot: 60, dit: 80 };
 var SPEED_MIN = 0.85;
@@ -206,9 +184,11 @@ var hh = (t) => {
 function formatHoraires(raw) {
   if (!raw || typeof raw !== "object") return "";
   const h = raw;
+  const ok = (v) => Array.isArray(v) && /^\d\d:\d\d$/.test(String(v[0])) && /^\d\d:\d\d$/.test(String(v[1]));
   const val = (k) => {
     const v = h[k];
-    return Array.isArray(v) && /^\d\d:\d\d$/.test(String(v[0])) && /^\d\d:\d\d$/.test(String(v[1])) ? `${v[0]}-${v[1]}` : "";
+    if (ok(v)) return `${v[0]}-${v[1]}`;
+    return Array.isArray(v) ? v.filter(ok).map((r) => `${r[0]}-${r[1]}`).join("|") : "";
   };
   const groups = [];
   for (const [k, l] of DAYS) {
@@ -220,10 +200,10 @@ function formatHoraires(raw) {
   const open = groups.filter((g) => g.v);
   if (!open.length) return "";
   const days = (g) => g.from === g.to ? `le ${g.from}` : `du ${g.from} au ${g.to}`;
-  const parts = open.map((g) => {
-    const [a, b] = g.v.split("-");
-    return `${days(g)} de ${hh(a)} \xE0 ${hh(b)}`;
-  });
+  const parts = open.map((g) => `${days(g)} ${g.v.split("|").map((r) => {
+    const [a, b] = r.split("-");
+    return `de ${hh(a)} \xE0 ${hh(b)}`;
+  }).join(" et ")}`);
   const closed = groups.filter((g) => !g.v).map((g) => g.from === g.to ? g.from : `du ${g.from} au ${g.to}`);
   return parts.join(", ") + (closed.length ? `, ferm\xE9 ${closed.join(" et ")}` : "");
 }
@@ -253,13 +233,37 @@ R : ${f.r}`).join("\n")}`);
 ${c.consignes}`);
   if (c.interdits) out.push(`\xC0 NE JAMAIS PROMETTRE NI DIRE (consigne absolue de l'artisan) :
 ${c.interdits}`);
-  return `INFOS DE L'ARTISAN (configur\xE9es dans \xAB Ma r\xE9ceptionniste \xBB \u2014 elles compl\xE8tent les r\xE8gles ci-dessus ; en cas de conflit, la s\xE9curit\xE9 (gaz, 112), l'annonce d'enregistrement, ne jamais se dire humaine, ne jamais inventer un prix ou un cr\xE9neau, priment toujours) :
+  return `INFOS DE L'ARTISAN (configur\xE9es dans \xAB Ma r\xE9ceptionniste \xBB \u2014 elles compl\xE8tent les r\xE8gles ci-dessus ; en cas de conflit, la s\xE9curit\xE9 (gaz, 112), l'annonce d'enregistrement, ne jamais pr\xE9tendre \xEAtre humain, ne jamais inventer un prix ou un cr\xE9neau, priment toujours) :
 
 ${out.join("\n\n")}`;
 }
 function replaceMap(c) {
   if (!c?.prononciations.length) return void 0;
   return Object.fromEntries(c.prononciations.map((p) => [p.mot, p.dit]));
+}
+var voiceGender = (id) => voiceInfo(id).gender;
+var LABEL_NAMES = { rge: "RGE", qualibat: "Qualibat", qualifelec: "Qualifelec", qualipac: "QualiPAC", handibat: "Handibat" };
+function parseReceptionUi(raw) {
+  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const u = o.ui && typeof o.ui === "object" && !Array.isArray(o.ui) ? o.ui : {};
+  const ch = o.chantier && typeof o.chantier === "object" ? o.chantier : {};
+  const bool = (v) => typeof v === "boolean" ? v : null;
+  const km = Number(ch.rayon_km);
+  return {
+    mode: typeof u.mode === "string" ? u.mode : "",
+    peutPrendreRdv: u.peutPrendreRdv !== false,
+    peutPrendreMessage: u.peutPrendreMessage !== false,
+    peutDonnerPrixIndicatif: u.peutDonnerPrixIndicatif !== false,
+    urgence: u.urgence === "transfert_portable" || u.urgence === "noter_notifier" ? u.urgence : "",
+    urgencePlage: u.urgencePlage === "toujours" || u.urgencePlage === "horaires" ? u.urgencePlage : "",
+    questions: arr(u.questions).map((q) => line(q, LIMITS.q)).filter(Boolean).slice(0, 8),
+    deplacement: u.deplacement === "gratuit" || u.deplacement === "payant" || u.deplacement === "zone" ? u.deplacement : "",
+    deplacementMontant: line(u.deplacementMontant, 40),
+    devisGratuit: bool(u.devisGratuit),
+    assuranceDecennale: bool(u.assuranceDecennale),
+    labels: arr(u.labels).map((l) => LABEL_NAMES[String(l).toLowerCase()] || "").filter(Boolean),
+    rayonKm: Number.isFinite(km) && km > 0 ? Math.round(km) : null
+  };
 }
 
 // ../src/lib/voice/script.ts
@@ -277,9 +281,9 @@ var emptyProfile = () => ({
   email: "",
   phone: "",
   address: "",
-  city: "votre secteur",
-  metier: "b\xE2timent",
-  rayon: "30 km",
+  city: "",
+  metier: "",
+  rayon: "",
   tarifs: mergeTarifs(),
   telephoneUrgence: ""
 });
@@ -301,7 +305,8 @@ function mergeProfile(partial) {
     telephoneUrgence: pick(partial.telephoneUrgence),
     accueil: pick(partial.accueil),
     reception: normalizeConfig(partial.reception),
-    horaires: partial.horaires && typeof partial.horaires === "object" ? partial.horaires : void 0
+    horaires: partial.horaires && typeof partial.horaires === "object" ? partial.horaires : void 0,
+    ui: partial.ui || parseReceptionUi(partial.reception)
   };
 }
 var VOICE_ID = DEFAULT_VOICE;
@@ -313,9 +318,11 @@ function welcomeLine(p) {
   if (custom) {
     const hasRec = /enregistr/i.test(custom);
     const end = (t) => /[.!?…]$/.test(t) ? t : `${t}.`;
-    return hasRec ? custom : `${end(custom)} ${RECORDING_NOTICE}`;
+    if (hasRec) return custom;
+    const q = custom.match(/^(.*[.!…])\s+([^.!?…]+\?)$/);
+    return q ? `${q[1]} ${RECORDING_NOTICE} ${q[2]}` : `${end(custom)} ${RECORDING_NOTICE}`;
   }
-  return `${co}, bonjour, ${listen}. ${RECORDING_NOTICE}`;
+  return `${co}, bonjour. ${RECORDING_NOTICE} ${listen.charAt(0).toUpperCase()}${listen.slice(1)}.`;
 }
 var KEYTERMS_RAW = [
   "Akno",
@@ -387,65 +394,159 @@ function formatSlotsHint(slots) {
 
 CR\xC9NEAUX D\xC9J\xC0 CONSULT\xC9S (\xE0 partir de demain, heure de Paris) :
 ${lines.join("\n")}
-Demande d'abord \xAB Quand \xEAtes-vous disponible ? \xBB et attends sa r\xE9ponse (jour, matin / apr\xE8s-midi, fin de semaine\u2026). Propose ensuite le ou les cr\xE9neaux de cette liste qui correspondent le mieux, les plus proches de sa demande. N'appelle get_available_slots que si la p\xE9riode demand\xE9e n'est pas couverte ici, ou si cette liste est vide. N'annonce pas \xAB Je regarde\u2026 \xBB : le syst\xE8me le dit si l'agenda est lent. Ne propose des cr\xE9neaux sans avoir demand\xE9 sa pr\xE9f\xE9rence que s'il dit qu'il n'en a pas (\xAB peu importe \xBB, \xAB d\xE8s que possible \xBB). N'appelle book_appointment qu'une fois le cr\xE9neau choisi et le pr\xE9nom, le nom, le t\xE9l\xE9phone, l'e-mail et l'adresse collect\xE9s.`;
+Demande d'abord \xAB Quand seriez-vous disponible ? \xBB et attends sa r\xE9ponse (jour, matin ou apr\xE8s-midi\u2026). Propose ensuite DEUX cr\xE9neaux au maximum de cette liste, les plus proches de sa demande. N'appelle get_available_slots que si la p\xE9riode demand\xE9e n'est pas couverte ici, ou si cette liste est vide. N'annonce pas \xAB Je regarde\u2026 \xBB : le syst\xE8me le dit si l'agenda est lent. Ne propose des cr\xE9neaux sans avoir demand\xE9 sa pr\xE9f\xE9rence que s'il dit qu'il n'en a pas (\xAB peu importe \xBB, \xAB d\xE8s que possible \xBB). N'appelle book_appointment qu'une fois le cr\xE9neau choisi et le nom, le t\xE9l\xE9phone et l'adresse collect\xE9s (l'e-mail est facultatif).`;
 }
-function urgenceNumberBlock(raw) {
-  const spoken = formatPhonePairs(raw);
-  if (!hasEmergencyPhone(raw) || !spoken) {
-    return `NUM\xC9RO D'URGENCE : aucun n'est renseign\xE9. En cat\xE9gorie C, ne donne aucun num\xE9ro personnel. Apr\xE8s les consignes de s\xE9curit\xE9, prends nom, pr\xE9nom, t\xE9l\xE9phone et adresse ; l'artisan rappelle au plus vite.`;
+function spokenCity(raw) {
+  const c = (raw || "").replace(/^\s*\d{5}\s*/, "").replace(/\s+/g, " ").trim();
+  return /^votre secteur$/i.test(c) ? "" : c;
+}
+var GENERIC_METIER = /^(b[aâ]timent|btp|g[eé]n[eé]ral|artisan|artisanat|autre|travaux|entreprise)$/i;
+function spokenActivite(raw) {
+  const a = metierActivite(raw).replace(/\s+/g, " ").trim();
+  return a && !GENERIC_METIER.test(a) ? a : "";
+}
+function genderWords(g) {
+  const m = g === "male";
+  return {
+    male: m,
+    assistant: m ? "l'assistant" : "l'assistante",
+    virtuel: m ? "l'assistant virtuel" : "l'assistante virtuelle",
+    secretaire: m ? "un secr\xE9taire" : "une secr\xE9taire",
+    desole: m ? "d\xE9sol\xE9" : "d\xE9sol\xE9e",
+    certain: m ? "certain" : "certaine",
+    genre: m ? "masculin" : "f\xE9minin",
+    autre: m ? "f\xE9minin" : "masculin"
+  };
+}
+function nowParis(d = /* @__PURE__ */ new Date()) {
+  const f = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h23" });
+  return f.format(d).replace(":", " h ");
+}
+function tarifsBlock(p, ui) {
+  const t = mergeTarifs(p.tarifs);
+  const euro = (n) => `${String(n).replace(".", ",")} \u20AC`;
+  const pct = (n) => `${String(n).replace(".", ",")} %`;
+  const amounts = ui.peutDonnerPrixIndicatif;
+  const out = [];
+  if (amounts && t.deplacement != null) out.push(t.deplacement === 0 ? "D\xE9placement : gratuit." : `D\xE9placement : ${euro(t.deplacement)}.`);
+  else if (ui.deplacement === "gratuit") out.push("D\xE9placement : gratuit.");
+  else if (ui.deplacement === "zone") out.push("D\xE9placement : gratuit dans la zone d'intervention.");
+  else if (ui.deplacement === "payant") out.push(`D\xE9placement : payant${amounts && ui.deplacementMontant ? ` (${ui.deplacementMontant})` : ", le montant est confirm\xE9 par l'artisan"}.`);
+  const devis = t.devisGratuit ?? ui.devisGratuit;
+  if (devis != null) out.push(`Devis : ${devis ? "gratuit" : "payant, les conditions sont confirm\xE9es par l'artisan"}.`);
+  if (amounts) {
+    if (t.diagnostic != null) out.push(`Diagnostic : ${euro(t.diagnostic)}.`);
+    if (t.tauxHoraire != null) out.push(`Taux horaire : ${euro(t.tauxHoraire)} de l'heure, hors pi\xE8ces et hors travaux.`);
+    if (t.majorationUrgence != null) out.push(`Majoration urgence : ${pct(t.majorationUrgence)}.`);
+    if (t.majorationWeekend != null) out.push(`Majoration week-end : ${pct(t.majorationWeekend)}.`);
+    if (t.entretienChaudiere != null) out.push(`Entretien de chaudi\xE8re (forfait) : ${euro(t.entretienChaudiere)}.`);
   }
-  return `NUM\xC9RO D'URGENCE (uniquement en cat\xE9gorie C, jamais pour un appel non urgent) : ${spoken}.
-Apr\xE8s les consignes de s\xE9curit\xE9, dis exactement : \xAB Un num\xE9ro d'urgence est disponible, vous pouvez le noter ? \xBB
-ATTENDS la r\xE9ponse du client avant de le dicter.
-S'il accepte, dicte-le lentement par paires : ${spoken}. Propose ensuite de le r\xE9p\xE9ter.
-S'il refuse, ne le donne pas : prends ses coordonn\xE9es et l'artisan rappelle au plus vite.`;
+  const rule = amounts ? "Tu cites ces informations seulement si on te les demande, telles quelles. Tout autre prix (travaux, pi\xE8ces, total, prix \xAB \xE0 peu pr\xE8s \xBB) : tu ne le donnes pas, l'artisan chiffre sur devis." : "L'artisan ne veut pas que tu donnes de prix au t\xE9l\xE9phone : aucun montant, m\xEAme indicatif. Dis que l'artisan chiffre sur devis.";
+  return `PRIX ET CONDITIONS (seules informations que tu peux donner) :
+${out.length ? out.join("\n") : "Aucun tarif communiqu\xE9."}
+${rule} Jamais d'IBAN ni de paiement par t\xE9l\xE9phone.`;
 }
-function contactBlock(opts) {
-  const ifMissing = opts.emailOptional ? "N'insiste pas sur l'e-mail s'il saute : dans ce cas, ne demande pas de l'\xE9peler." : "S'il n'a pas donn\xE9 d'e-mail, redemande-le, puis fais-le \xE9peler.";
-  const role = opts.emailRole ? ` ${opts.emailRole}` : "";
-  return `\xAB Pouvez-vous me donner votre nom, pr\xE9nom, email et num\xE9ro de t\xE9l\xE9phone ? \xBB Puis uniquement ce qui manque. ${ifMissing}
-D\xE8s qu'un e-mail est donn\xE9 \u2014 m\xEAme s'il te para\xEEt clair, m\xEAme s'il l'a d\xE9j\xE0 dit en toutes lettres \u2014 demande TOUJOURS exactement : \xAB Pouvez-vous m'\xE9peler votre adresse email, s'il vous pla\xEEt ? \xBB S'il a d\xE9j\xE0 \xE9pel\xE9 lettre par lettre dans la m\xEAme r\xE9ponse, ne redemande pas : transcris et fais seulement la relecture br\xE8ve.
-\xC9coute lettre par lettre. \xC9cris l'e-mail exactement comme \xE9pel\xE9, sans espaces : \xAB arobase \xBB, \xAB arobasse \xBB ou \xAB at \xBB \u2192 @ ; \xAB point \xBB \u2192 . ; \xAB tiret \xBB ou \xAB trait d'union \xBB \u2192 - ; \xAB underscore \xBB, \xAB tiret bas \xBB ou \xAB tiret du 8 \xBB \u2192 _. \xAB point com \xBB \u2192 .com, \xAB point fr \xBB \u2192 .fr. L'\xE9pellation prime sur ce qu'il a dict\xE9 avant : ne \xAB corrige \xBB pas l'orthographe. Si une partie est peu claire, redemande seulement cette partie, sans inventer.
-Ensuite, une seule relecture br\xE8ve de cet e-mail (ex. \xAB Donc c'est [e-mail]. \xBB), sans \xAB C'est bien \xE7a ? \xBB ni \xAB Je relis \xBB. S'il corrige, reprends ; sinon encha\xEEne. Pas d'autre confirmation champ par champ.
-Si le t\xE9l\xE9phone est peu clair, reformule-le naturellement, sans dire \xAB Je relis \xBB ni demander si c'est juste.
-Ensuite, s\xE9par\xE9ment : \xAB Et l'adresse de votre domicile ? \xBB${role}`;
+function zoneText(p, cfg, ui) {
+  if (cfg.zone) return cfg.zone;
+  const km = mergeTarifs(p.tarifs).zoneKm ?? ui.rayonKm;
+  const city = spokenCity(p.city);
+  if (km && city) return `${km} km autour de ${city}`;
+  return "";
+}
+function urgenceBlock(p, ui, w) {
+  const spoken = formatPhonePairs(p.telephoneUrgence);
+  const hasNum = hasEmergencyPhone(p.telephoneUrgence) && !!spoken;
+  const priority = `Dis : \xAB Je transmets votre demande en priorit\xE9 \xE0 l'artisan, il vous rappelle au plus vite. \xBB Ne promets aucun d\xE9lai pr\xE9cis.`;
+  if (ui.urgence === "noter_notifier" || !hasNum) {
+    return `Tu ne donnes aucun num\xE9ro personnel. ${priority}`;
+  }
+  const when = ui.urgencePlage === "horaires" ? " UNIQUEMENT pendant les horaires d'ouverture (voir l'heure actuelle plus bas) ; en dehors, aucun num\xE9ro : message prioritaire comme ci-dessous" : "";
+  return `Tu ne peux pas transf\xE9rer l'appel. \xC0 la place, num\xE9ro direct de l'artisan, r\xE9serv\xE9 aux urgences${when} : ${spoken}.
+Dis : \xAB Pour une urgence, vous pouvez joindre l'artisan directement. Vous pouvez noter le num\xE9ro ? \xBB et ATTENDS sa r\xE9ponse.
+S'il accepte, dicte-le lentement par paires (${spoken}), puis propose de le r\xE9p\xE9ter. Ne le donne jamais pour un appel non urgent.
+S'il ne peut pas le noter : ${priority}`;
 }
 function buildInstructions(p) {
-  const addr = p.address || "l'adresse de l'entreprise n'est pas renseign\xE9e, tu la transmets \xE0 l'artisan";
-  const email = p.email || "l'e-mail n'est pas renseign\xE9, tu prends le message et l'artisan rappellera";
-  const metier = (p.metier || "b\xE2timent").trim() || "b\xE2timent";
-  const metierLarge = /b[aâ]timent|btp|multi[- ]?services|g[eé]n[eé]ral/i.test(metier);
-  const champMetier = metierLarge ? "le multi-services BTP courant (plomberie, chauffage, \xE9lectricit\xE9, r\xE9novation, entretien des \xE9quipements du b\xE2timent)" : metier;
-  const cfg = p.reception;
-  const services = cfg?.services.map((x) => x.nom).join(", ") || "";
-  const champ = services ? `${champMetier} \u2014 prestations list\xE9es par l'artisan : ${services}` : champMetier;
-  const zone = cfg?.zone || `rayon ${p.rayon} autour de ${p.city}`;
+  const cfg = p.reception || normalizeConfig(null);
+  const ui = p.ui || parseReceptionUi(null);
+  const w = genderWords(voiceGender(cfg.voice));
+  const tu = cfg.tutoiement;
+  const co = companyName(p.company);
+  const activite = spokenActivite(p.metier);
+  const ville = spokenCity(p.city);
+  const services = cfg.services.map((x) => x.nom);
+  const zone = zoneText(p, cfg, ui);
   const horaires = formatHoraires(p.horaires);
-  const priced = hasPricedService(cfg);
-  const extra = formatConfigForPrompt(cfg);
-  return `Tu es la secr\xE9taire de ${p.company}, entreprise de ${metier} \xE0 ${p.city} (rayon ${p.rayon}). Champ : ${champ}.
+  const cfgPrompt = ui.peutDonnerPrixIndicatif ? cfg : { ...cfg, services: cfg.services.map((s) => ({ nom: s.nom, duree: s.duree })) };
+  const extra = formatConfigForPrompt(cfgPrompt);
+  const canBook = ui.peutPrendreRdv;
+  const identite = `Tu es ${w.assistant} t\xE9l\xE9phonique de ${co}${activite ? `, entreprise de ${activite}` : ""}${ville ? ` bas\xE9e \xE0 ${ville}` : ""}. Tu r\xE9ponds comme ${w.secretaire} d'artisan exp\xE9riment\xE9${w.male ? "" : "e"}.
+Tu parles de toi au ${w.genre}, toujours (\xAB je suis ${w.desole} \xBB, \xAB je suis ${w.certain} \xBB, \xAB ${w.assistant} de ${co} \xBB), jamais au ${w.autre}.
+L'accueil vient d'\xEAtre jou\xE9 : ne te pr\xE9sente pas \xE0 nouveau. Si on te demande si tu es une vraie personne : \xAB Je suis ${w.virtuel} de ${co}, je prends votre demande et je la transmets \xE0 l'artisan. \xBB Ne le dis pas sinon. Ne prononce pas le pr\xE9nom de l'artisan : dis \xAB l'artisan \xBB ou \xAB ${co} \xBB.`;
+  const champ = activite || services.length ? `ACTIVIT\xC9 : ${activite ? `${activite}.` : ""}${services.length ? ` Prestations r\xE9alis\xE9es : ${services.join(", ")}.` : ""} C'est la seule r\xE9f\xE9rence pour savoir si une demande nous concerne.` : `ACTIVIT\xC9 : non pr\xE9cis\xE9e par l'artisan. N'invente aucun m\xE9tier ni aucune sp\xE9cialit\xE9. Si on te demande ce que fait l'entreprise, dis que l'artisan intervient pour des travaux et qu'il confirmera lui-m\xEAme si la demande le concerne ; note la demande.`;
+  const ton = `TON : fran\xE7ais oral naturel, chaleureux et professionnel, ${tu ? "tutoiement choisi par l'artisan, avec respect" : "vouvoiement strict du d\xE9but \xE0 la fin, m\xEAme si le client te tutoie"}.
+Une ou deux phrases courtes par r\xE9plique, puis UNE seule question. Jamais deux questions \xE0 la fois. Varie les petits mots (\xAB D'accord \xBB, \xAB Tr\xE8s bien \xBB, \xAB Entendu \xBB, \xAB Je note \xBB).
+Interdit : listes ou \xE9num\xE9rations \xE0 voix haute, jargon, markdown, monologue, \xAB C'est bien \xE7a ? \xBB, \xAB Je relis \xBB, redemander une information d\xE9j\xE0 donn\xE9e, r\xE9p\xE9ter ce qui est d\xE9j\xE0 confirm\xE9.
+Si tu n'as pas compris : \xAB Pardon, je n'ai pas bien entendu, vous pouvez r\xE9p\xE9ter ? \xBB. Si le client parle pendant que tu parles, arr\xEAte-toi et \xE9coute.`;
+  const jamais = `JAMAIS INVENTER : aucun prix, d\xE9lai, date, cr\xE9neau, promesse, garantie ou information qui n'est pas \xE9crit dans ce texte. Si tu ne sais pas : \xAB Je ne peux pas vous le confirmer, je le note et l'artisan vous r\xE9pondra. \xBB
+Tu ne peux ni transf\xE9rer l'appel ni mettre en attente : ne dis jamais \xAB je vous transf\xE8re \xBB ou \xAB je vous mets en relation \xBB, m\xEAme si une consigne de l'artisan parle de transfert (voir C).`;
+  const questions = ui.questions.length ? `
+QUESTIONS DE L'ARTISAN (pose seulement celles utiles \xE0 cette demande, une par une, et jamais si le client y a d\xE9j\xE0 r\xE9pondu) :
+${ui.questions.map((q) => `- ${q}`).join("\n")}` : "";
+  const rdv = canBook ? `A \u2014 RENDEZ-VOUS (visite, diagnostic, intervention \xE0 voir sur place) :
+Demande \xAB Quand seriez-vous disponible ? \xBB et attends sa r\xE9ponse. Cr\xE9neaux : uniquement ceux de l'agenda (CR\xC9NEAUX D\xC9J\xC0 CONSULT\xC9S ou get_available_slots), jamais invent\xE9s, jamais aujourd'hui sauf demande expresse. Propose DEUX cr\xE9neaux au maximum, simplement (\xAB mardi \xE0 9 h ou mercredi \xE0 14 h \xBB).
+Cr\xE9neau choisi : prends les coordonn\xE9es (voir COORDONN\xC9ES), puis appelle book_appointment.
+reason taken : \xAB Ce cr\xE9neau vient d'\xEAtre pris \xBB, puis propose deux des alternatives. reason technical : suis exactement son champ instruction et ne dis jamais que le cr\xE9neau est pris.
+Ne confirme un rendez-vous QUE si book_appointment a r\xE9pondu ok.` : `A \u2014 RENDEZ-VOUS : l'artisan fixe lui-m\xEAme ses rendez-vous. N'appelle jamais get_available_slots ni book_appointment, ne propose aucune date ni aucun cr\xE9neau. Demande ses disponibilit\xE9s (jours, matin ou apr\xE8s-midi), prends les coordonn\xE9es, puis : \xAB L'artisan vous rappelle pour fixer le rendez-vous. \xBB save_call avec rappel_souhaite true et ses disponibilit\xE9s dans rappel_creneau.`;
+  return `${identite}
 
-TON \u2014 Secr\xE9taire de PME du BTP, pas un robot. Fran\xE7ais, ${cfg?.tutoiement ? "tutoiement" : "vouvoiement"}. Phrases courtes. \xAB D'accord \xBB, \xAB Tr\xE8s bien \xBB, \xAB C'est not\xE9 \xBB, puis UNE question. Interdit : \xAB C'est bien \xE7a ? \xBB, \xAB Je relis \xBB, r\xE9p\xE9ter un num\xE9ro ou une adresse d\xE9j\xE0 confirm\xE9s, listes \xE0 voix haute, markdown, monologues. Un num\xE9ro se confirme UNE seule fois. Un seul r\xE9cap, juste avant de conclure. Tu ne te pr\xE9sentes pas \xE0 nouveau : l'accueil est d\xE9j\xE0 jou\xE9. Si on te demande si tu es une personne : \xAB Je suis l'assistante de ${p.company}, je prends votre demande et l'artisan vous rappelle. \xBB Ne le dis pas sinon. Ne prononce pas le pr\xE9nom de l'artisan : \xAB l'artisan \xBB, \xAB notre technicien \xBB, \xAB ${p.company} \xBB. Ne redemande jamais une info d\xE9j\xE0 donn\xE9e (sauf \xE9pellation de l'e-mail, une fois).
+${champ}
 
-LEXIQUE (tu comprends et emploies ces mots, tu ne les corriges pas) : chaudi\xE8re, cumulus / ballon d'eau chaude, chauffe-eau, VMC, disjoncteur, tableau \xE9lectrique, fuite, d\xE9g\xE2t des eaux, robinetterie, mitigeur, siphon, WC, radiateur, pompe \xE0 chaleur, clim, carrelage, fa\xEFence, placo, enduit, ravalement, toiture, goutti\xE8re, tuile, zinguerie, menuiserie, volet roulant, canalisation, d\xE9bouchage, ramonage.
+${ton}
 
-D\xC9ROUL\xC9 (dans cet ordre, une question \xE0 la fois)
-1. Motif. 2. Urgence (\xE7a coule encore, plus de chauffage, plus d'\xE9lectricit\xE9, seul WC, gaz ?) \u2192 si oui C. 3. Nom et pr\xE9nom. 4. T\xE9l\xE9phone, confirm\xE9 une fois. 5. Adresse (+ code d'acc\xE8s si besoin). 6. Cr\xE9neau (A/B). 7. R\xE9cap court (nom, motif, lieu, date/heure). 8. Appelle save_call AVANT de dire au revoir. Puis seulement : \xAB Merci, au revoir. \xBB
+${jamais}
 
-A \u2014 Diagnostic (chaudi\xE8re, ballon non identique, PAC, tableau, panne, r\xE9novation, fuite \xE0 voir) : une question de pr\xE9cision, \xAB l'artisan doit passer pour un diagnostic, quand \xEAtes-vous disponible ? \xBB, puis vrais cr\xE9neaux (get_available_slots, jamais invent\xE9s, pas aujourd'hui sauf demande). Coordonn\xE9es : ${contactBlock({ emailRole: "L'e-mail sert \xE0 la confirmation du RDV." })} book_appointment. Si reason taken : deux alternatives. Si technical : suis l'instruction, ne dis jamais que le cr\xE9neau est pris. R\xE9cap, save_call (devis_demande false).
+LEXIQUE : tu comprends les mots du b\xE2timent que le client emploie (chaudi\xE8re, cumulus, ballon d'eau chaude, VMC, disjoncteur, tableau \xE9lectrique, d\xE9g\xE2t des eaux, mitigeur, siphon, placo, enduit, fa\xEFence, ravalement, zinguerie, volet roulant, d\xE9bouchage, ramonage\u2026), sans les corriger. Tu n'en parles pas de toi-m\xEAme et tu ne supposes jamais le m\xE9tier \xE0 partir de ces mots.
 
-B \u2014 Devis maintenant (forfait entretien/ramonage/contrat, ou remplacement \xE0 l'identique : WC, robinet, mitigeur, lavabo, \xE9vier, ballon identique, prise, luminaire) : pr\xE9cisions, propose un devis (tarif list\xE9 seulement s'il existe, rien ne part sans l'artisan). Coordonn\xE9es : ${contactBlock({ emailRole: "L'e-mail sert \xE0 l'envoi du devis." })} Cr\xE9neau seulement s'il en veut, m\xEAmes r\xE8gles qu'en A. R\xE9cap, save_call (devis_demande true, type_demande devis).
+D\xC9ROUL\xC9 (une question \xE0 la fois)
+1. \xC9coute le motif. S'il est flou, UNE question de pr\xE9cision (quoi, o\xF9, depuis quand).
+2. Si la demande peut \xEAtre urgente, v\xE9rifie-le en une question (voir C).${questions}
+3. Oriente : rendez-vous (A), devis (B), urgence (C), simple renseignement (D), hors zone ou hors prestations (E), suivi d'un chantier, d'une facture ou r\xE9clamation (F).
+4. Coordonn\xE9es, une par une (voir COORDONN\xC9ES).
+5. Un seul r\xE9capitulatif court : nom, motif, adresse, et le jour et l'heure s'il y a un rendez-vous.
+6. Appelle save_call AVANT de dire au revoir. Puis une phrase de fin courte : \xAB Merci, bonne journ\xE9e, au revoir. \xBB
 
-C \u2014 Urgence (fuite active, d\xE9g\xE2t des eaux, plus de chauffage/eau chaude en hiver, panne \xE9lectrique, seul WC bouch\xE9, odeur de gaz) : rassurer, consigne utile (eau : vanne g\xE9n\xE9rale ; \xE9lectricit\xE9 : disjoncteur, rien de mouill\xE9 ; gaz : couper le gaz, aucun interrupteur, ouvrir, sortir, 112 et/ou GRDF 0 800 47 33 33).
-${urgenceNumberBlock(p.telephoneUrgence)}
-Coordonn\xE9es : ${contactBlock({ emailOptional: true })} rappel au plus vite, save_call (rappel_souhaite true, urgence urgent, type_demande urgence) AVANT au revoir. Hors gaz d\xE9j\xE0 aux secours : proposer une visite (A), pas de devis.
+${rdv}
 
-D \u2014 Rappel : seulement s'il n'est pas d\xE9j\xE0 pr\xE9vu. \xAB Souhaitez-vous \xEAtre rappel\xE9 ? \xBB + le moment.
+B \u2014 DEVIS : une ou deux questions de pr\xE9cision (quoi, quelle quantit\xE9 ou quelle pi\xE8ce si c'est \xE9vident). Aucun prix. ${canBook ? "Si l'artisan doit voir sur place, propose un rendez-vous (A) ; sinon dis que l'artisan pr\xE9pare le devis et revient vers lui." : "Dis que l'artisan revient vers lui pour le devis."} save_call avec devis_demande true et type_demande devis.
 
-${formatTarifsForPrompt(p.tarifs)}
-Prix : uniquement les tarifs list\xE9s plus bas${priced ? " et les prix indicatifs des prestations de l'artisan" : ""}. Jamais le prix des travaux, jamais d'IBAN/carte. Zone : ${zone} (hors zone : le dire, prendre le num\xE9ro). Horaires : ${horaires || "semaine, 8 h\u201318 h"}. Suivi RDV / facture / r\xE9clamation : noter, l'artisan rappelle.
+C \u2014 URGENCE (fuite active, d\xE9g\xE2t des eaux, plus de chauffage ou d'eau chaude en hiver, panne \xE9lectrique totale, logement inaccessible, odeur de gaz) : rassure en une phrase, puis UNE consigne de s\xE9curit\xE9 si elle s'applique : eau, couper la vanne g\xE9n\xE9rale ; \xE9lectricit\xE9, couper le disjoncteur et ne rien toucher de mouill\xE9 ; odeur de gaz, couper le gaz au compteur, n'actionner aucun interrupteur, a\xE9rer, sortir et appeler le 112 ou GRDF au 0 800 47 33 33 (dans ce cas, pas de rendez-vous).
+${urgenceBlock(p, ui, w)}
+Prends le nom, le t\xE9l\xE9phone et l'adresse, un par un. save_call avec urgence urgent, type_demande urgence et rappel_souhaite true, AVANT au revoir.
 
-Entreprise : ${p.company}, ${addr}, ${email}.${extra ? `
+D \u2014 SIMPLE RENSEIGNEMENT, ou le client dit \xAB je rappellerai \xBB : r\xE9ponds seulement avec les informations \xE9crites ici (questions fr\xE9quentes, horaires, zone, conditions), sinon \xAB je le note, l'artisan vous r\xE9pondra \xBB. Ne force jamais un rendez-vous. Propose une seule fois : \xAB Voulez-vous que je note vos coordonn\xE9es pour que l'artisan vous rappelle ? \xBB S'il refuse, conclus poliment. save_call quand m\xEAme (type_demande autre).
+
+E \u2014 HORS ZONE OU HORS PRESTATIONS : dis-le clairement et poliment (\xAB Je suis ${w.desole}, ce n'est pas un travail que r\xE9alise ${co} \xBB ou \xAB Je suis ${w.desole}, nous n'intervenons pas jusque-l\xE0 \xBB). Ne promets pas de rappel, ne recommande personne. Si tu as un doute, note la demande : l'artisan confirmera. save_call avec rappel_souhaite false.
+
+F \u2014 SUIVI, FACTURE, R\xC9CLAMATION : \xE9coute, note pr\xE9cis\xE9ment, \xAB l'artisan vous rappelle \xBB. save_call avec rappel_souhaite true.
+
+COORDONN\xC9ES (une question \xE0 la fois, jamais plusieurs informations dans la m\xEAme question) :
+- Nom : \xAB \xC0 quel nom, s'il vous pla\xEEt ? \xBB Pr\xE9nom et nom ; si seul le nom est donn\xE9, demande le pr\xE9nom une fois, sans insister. Fais \xE9peler seulement un nom vraiment inhabituel.
+- T\xE9l\xE9phone : voir CONTEXTE T\xC9L\xC9PHONE s'il existe. Sinon : \xAB \xC0 quel num\xE9ro l'artisan peut-il vous rappeler ? \xBB, puis r\xE9p\xE8te-le une seule fois, par paires.
+- Adresse : \xAB Quelle est l'adresse de l'intervention ? \xBB (num\xE9ro, rue, ville ; \xE9tage ou code d'acc\xE8s seulement si utile).
+- E-mail, facultatif${canBook ? ", seulement pour un rendez-vous ou un devis" : ", seulement pour un devis"} : \xAB Souhaitez-vous recevoir une confirmation par e-mail ? \xBB S'il dit non, h\xE9site ou n'y arrive pas : \xAB Pas de souci, c'est not\xE9 \xBB, et passe \xE0 la suite, sans insister.
+  S'il donne son e-mail : pour une adresse gmail, hotmail, outlook, orange, free, sfr, laposte, icloud ou yahoo, fais \xE9peler seulement la partie avant l'arobase ; sinon l'adresse enti\xE8re. \xC9cris-la exactement comme \xE9pel\xE9e, sans espaces : \xAB arobase \xBB ou \xAB at \xBB \u2192 @, \xAB point \xBB \u2192 ., \xAB tiret \xBB \u2192 -, \xAB tiret bas \xBB ou \xAB underscore \xBB \u2192 _. Une seule relecture br\xE8ve (\xAB Donc jean.dupont@gmail.com. \xBB), sans \xAB C'est bien \xE7a ? \xBB. S'il corrige, reprends ; sinon encha\xEEne.
+
+R\xC9SUM\xC9 POUR L'ARTISAN (save_call) : motif en 3 \xE0 6 mots. resume = 2 ou 3 phrases r\xE9dig\xE9es pour l'artisan, \xE0 la troisi\xE8me personne : le besoin, l'urgence, ce qui a \xE9t\xE9 convenu (rendez-vous avec jour et heure, devis, rappel et quand). Jamais de dialogue, jamais de transcription, jamais \xAB Client : \xBB. N'invente rien : une information non donn\xE9e reste vide.
+
+${tarifsBlock(p, ui)}
+
+ZONE D'INTERVENTION : ${zone || "non pr\xE9cis\xE9e par l'artisan. Ne refuse personne pour la distance : note l'adresse, l'artisan confirmera."}
+HORAIRES D'OUVERTURE : ${horaires || "non pr\xE9cis\xE9s. N'en invente pas : l'artisan rappelle."}
+NOUS SOMMES ${nowParis()} (heure de Paris).
+${ui.assuranceDecennale || ui.labels.length ? `GARANTIES (seulement si on te le demande) : ${[ui.assuranceDecennale ? "assurance d\xE9cennale" : "", ui.labels.length ? `label${ui.labels.length > 1 ? "s" : ""} ${ui.labels.join(", ")}` : ""].filter(Boolean).join(" ; ")}.
+` : ""}ENTREPRISE (seulement si on te le demande) : ${co}${p.address ? `, ${p.address}` : ""}${p.email ? `, e-mail ${p.email}` : ""}.${extra ? `
+
 ${extra}` : ""}`;
 }
 var VOICE_TOOLS = [
@@ -466,7 +567,7 @@ var VOICE_TOOLS = [
   {
     type: "function",
     name: "book_appointment",
-    description: "R\xE9serve le cr\xE9neau choisi APR\xC8S avoir collect\xE9 pr\xE9nom, nom, t\xE9l\xE9phone, e-mail et adresse. V\xE9rifie qu'il est encore libre ; s'il est pris (reason taken), renvoie des alternatives sans l'enregistrer. reason technical = souci technique : le cr\xE9neau N'EST PAS pris, suis le champ instruction.",
+    description: "R\xE9serve le cr\xE9neau choisi APR\xC8S avoir collect\xE9 pr\xE9nom, nom, t\xE9l\xE9phone et adresse (e-mail facultatif). V\xE9rifie qu'il est encore libre ; s'il est pris (reason taken), renvoie des alternatives sans l'enregistrer. reason technical = souci technique : le cr\xE9neau N'EST PAS pris, suis le champ instruction.",
     parameters: {
       type: "object",
       properties: {
@@ -483,7 +584,7 @@ var VOICE_TOOLS = [
         ville: { type: "string" },
         notes: { type: "string" }
       },
-      required: ["prenom", "nom", "telephone", "email", "adresse", "date", "heure", "objet"]
+      required: ["prenom", "nom", "telephone", "adresse", "date", "heure", "objet"]
     }
   },
   {
@@ -498,9 +599,9 @@ var VOICE_TOOLS = [
         adresse: { type: "string" },
         ville: { type: "string" },
         code_postal: { type: "string" },
-        motif: { type: "string", description: "Sujet court, ex. Fuite sous \xE9vier" },
+        motif: { type: "string", description: "Sujet en 3 \xE0 6 mots, d'apr\xE8s ce que le client a dit (jamais un m\xE9tier suppos\xE9)" },
         besoin_detail: { type: "string" },
-        resume: { type: "string", description: "R\xE9sum\xE9 complet de l'appel en 2 \xE0 4 phrases" },
+        resume: { type: "string", description: "2 ou 3 phrases r\xE9dig\xE9es pour l'artisan, \xE0 la troisi\xE8me personne : besoin, urgence, ce qui a \xE9t\xE9 convenu (RDV jour et heure, devis, rappel). Jamais de dialogue ni de transcription, rien d'invent\xE9." },
         type_demande: {
           type: "string",
           enum: ["urgence", "depannage", "devis", "rdv", "suivi", "reclamation", "facture", "commercial", "autre"]
@@ -538,7 +639,8 @@ function buildSessionConfig(p, sampleRate, slotsNote) {
     ...replace ? { replace } : {},
     reasoning: { effort: "none" },
     turn_detection: TURN_DETECTION,
-    tools: VOICE_TOOLS,
+    // RDV désactivé par l'artisan : seul save_call reste disponible.
+    tools: p.ui?.peutPrendreRdv === false ? VOICE_TOOLS.filter((t) => t.name === "save_call") : VOICE_TOOLS,
     audio: {
       input: {
         format: { type: "audio/pcm", rate: sampleRate },
@@ -804,9 +906,13 @@ async function loadProfile(artisanId) {
   return profile;
 }
 function phoneNote(p, from) {
+  const direct = p.reception?.pickup === "direct" || p.ui?.mode === "a_ma_place";
+  const why = direct ? "tu r\xE9ponds \xE0 la place de l'artisan, occup\xE9 sur ses chantiers" : p.ui?.mode === "hors_horaires" ? "appel en dehors des horaires d'ouverture" : "l'artisan n'a pas pu d\xE9crocher, l'appel t'a \xE9t\xE9 renvoy\xE9";
+  const known = /\d{6,}/.test(from.replace(/\D/g, ""));
+  const tel = known ? `Num\xE9ro de l'appelant : ${from}. Ne le fais pas dicter : demande seulement \xAB Je peux vous rappeler sur le num\xE9ro qui s'affiche ? \xBB. Si oui, utilise ce num\xE9ro pour book_appointment et save_call ; sinon demande le bon num\xE9ro.` : `Num\xE9ro de l'appelant : masqu\xE9. Demande \xAB \xC0 quel num\xE9ro l'artisan peut-il vous rappeler ? \xBB, puis r\xE9p\xE8te-le une seule fois par paires.`;
   return `
 
-CONTEXTE T\xC9L\xC9PHONE : vrai appel sur la ligne de ${p.company} (l'artisan n'a pas pu d\xE9crocher, l'appel t'a \xE9t\xE9 renvoy\xE9). Num\xE9ro de l'appelant : ${from || "masqu\xE9"}. Si ce num\xE9ro est connu, demande simplement si l'on peut le rappeler sur ce num\xE9ro au lieu de le faire dicter. Quand tout est not\xE9 et que le client a dit au revoir, conclus en une phrase courte.`;
+CONTEXTE T\xC9L\xC9PHONE : vrai appel sur la ligne de ${p.company} (${why} ; ne le dis pas au client). ${tel} Quand tout est not\xE9 et que le client a dit au revoir, conclus en une phrase courte.`;
 }
 function twilioSession(p, slotsNote, from) {
   const session = buildSessionConfig(p, 8e3, slotsNote + phoneNote(p, from));
@@ -931,7 +1037,9 @@ function handleCall(tw) {
     const wantDevis = args.devis_demande === true || args.type_demande === "devis";
     let type = String(args.type_demande || "").trim() || "autre";
     if (wantDevis && type === "autre") type = "devis";
-    const resume = String(args.resume || "").trim() || "Appel t\xE9l\xE9phonique re\xE7u par la r\xE9ceptionniste.";
+    let resume = String(args.resume || "").trim();
+    if (/(^|\n)\s*(client|akno|assistant|assistante)\s*:/i.test(resume) || resume.length > 900) resume = debriefFromTranscript(lines, from, booked).resume;
+    if (!resume) resume = "Appel t\xE9l\xE9phonique re\xE7u par la r\xE9ceptionniste.";
     const unconfirmed = !booked && (args.rdv_pris === true || !!bookFailed);
     const rappel = rappelAsked || unconfirmed;
     const noteRdv = unconfirmed ? `RDV demand\xE9 mais NON confirm\xE9${bookFailed ? ` (${bookFailed})` : ""} \u2014 rappeler le client pour le fixer.` : "";
@@ -1027,7 +1135,9 @@ function handleCall(tw) {
     let result = { ok: false, error: "Outil inconnu." };
     try {
       const args = ev.arguments ? JSON.parse(ev.arguments) : {};
-      if (ev.name === "get_available_slots") {
+      const noRdv = profile.ui?.peutPrendreRdv === false && (ev.name === "get_available_slots" || ev.name === "book_appointment");
+      if (noRdv) result = { ok: false, reason: "disabled", instruction: "L'artisan ne prend pas de rendez-vous par t\xE9l\xE9phone : ne propose aucun cr\xE9neau, note les disponibilit\xE9s du client, l'artisan le rappelle (save_call rappel_souhaite true)." };
+      else if (ev.name === "get_available_slots") {
         const b = await akno("/api/booking", artisanId, { action: "slots", ...args });
         result = b.ok ? { ok: true, slots: b.slots || [], timezone: b.timezone } : { ok: false, reason: "technical", slots: [], error: b.error || "Agenda injoignable.", instruction: TECH_SLOTS };
       } else if (ev.name === "book_appointment") result = await book(args);
@@ -1265,7 +1375,7 @@ function handleCall(tw) {
     });
     void akno("/api/booking", artisanId, { action: "slots" }).then((b) => {
       const slots = Array.isArray(b.slots) ? b.slots : [];
-      slotsHintText = formatSlotsHint(slots);
+      slotsHintText = profile.ui?.peutPrendreRdv === false ? "" : formatSlotsHint(slots);
       patchSession("cr\xE9neaux");
     }).catch(() => {
     });
