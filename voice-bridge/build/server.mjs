@@ -168,7 +168,14 @@ var ACTIVITE = {
   "climaticien": "climatisation",
   "multiservice": "multi-services",
   "multiservices": "multi-services",
-  "autre": ""
+  "multi-services": "multi-services",
+  "autre": "",
+  "charpentier": "charpente",
+  "vitrier": "vitrerie",
+  "paysagiste": "paysagisme",
+  "cuisiniste": "cuisines",
+  "fa\xE7adier": "fa\xE7ades",
+  "facadier": "fa\xE7ades"
 };
 function metierActivite(m) {
   const t = (m || "").trim();
