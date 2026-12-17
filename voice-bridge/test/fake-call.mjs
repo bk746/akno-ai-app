@@ -23,13 +23,19 @@ const saveArgs = () => scenario === "parallel" ? SAVE_44 : scenario === "paralle
 // Voix clonée : "ignore" = comme xAI aujourd'hui pour une voix inconnue de l'équipe (aucune erreur, voix « Ara » appliquée) ; "error" = refus explicite.
 const CUSTOM = "3ixfadarbuwy"
 let customMode = "ok"
+// Repli xAI : "mute" = connexion acceptée mais aucune réponse ; "drop" = coupe après l'accueil ;
+// "drop-first" = coupe la 1re connexion au 1er session.update, la suivante répond normalement.
+let xaiMode = "ok", dropFirstUsed = false
 const xai = new WebSocketServer({ port: 18901 })
 xai.on("connection", (ws, req) => {
   seen.auth = req.headers.authorization || ""
   const conn = { updates: [], greetedAfter: -1 }
   seen.conn = conn
+  if (xaiMode === "mute") return
   ws.on("message", raw => {
     const m = JSON.parse(raw.toString())
+    if (m.type === "session.update" && xaiMode === "drop-first" && !dropFirstUsed) { dropFirstUsed = true; ws.close(); return }
+    if (m.type === "input_audio_buffer.append" && xaiMode === "drop" && conn.greetedAfter >= 0) { ws.close(); return }
     if (m.type === "session.update") {
       seen.session = m.session; conn.updates.push(m.session.voice)
       if (m.session.voice === CUSTOM && customMode === "error") { ws.send(JSON.stringify({ type: "error", error: { message: "Unknown voice" } })); return }
@@ -120,7 +126,8 @@ const app = http.createServer((req, res) => {
       setTimeout(() => res.end(JSON.stringify({ ok: true, start: "2026-11-24T07:30:00.000Z", end: "2026-11-24T08:30:00.000Z", confirmation: "Rendez-vous confirmé.", provider: "akno" })), 300); return
     }
     if (req.url === "/api/booking" && body.action === "book") {
-      if (scenario === "timeout") { setTimeout(() => { try { res.end(JSON.stringify({ ok: true, start: "2026-11-19T07:00:00.000Z" })) } catch { /* */ } }, 4000); return }
+      // Agenda qui ne répond jamais : 1re tentative (1,5 s) puis 2e tentative (12 s) en timeout.
+      if (scenario === "timeout") return
       if (scenario === "error") { res.statusCode = 502; res.end(JSON.stringify({ ok: false, reason: "error", error: "Cal.com HS" })); return }
       if (scenario === "taken") { res.statusCode = 409; res.end(JSON.stringify({ ok: false, reason: "taken", error: "Ce créneau n'est plus disponible.", alternatives: [{ date: "2026-11-19", heure: "10:00", label: "jeudi 19 novembre à 10:00" }] })); return }
       res.end(JSON.stringify({ ok: true, start: "2026-11-19T07:00:00.000Z", end: "2026-11-19T08:00:00.000Z", confirmation: "Rendez-vous confirmé jeudi 19 novembre à 08:00 pour Jean Test.", provider: "akno" })); return
@@ -158,7 +165,7 @@ const supa = http.createServer((req, res) => {
   })
 }).listen(18903)
 
-const bridge = spawn("node", ["build/server.mjs"], { env: { PATH: process.env.PATH, PORT: "18900", BRIDGE_SECRET: SECRET, XAI_API_KEY: "fake-key", XAI_REALTIME_URL: "ws://127.0.0.1:18901", APP_URL: "http://127.0.0.1:18902", SUPABASE_URL: "http://127.0.0.1:18903", SUPABASE_SERVICE_ROLE_KEY: "fake-service-role", APP_TIMEOUT_MS: "1500" }, stdio: ["ignore", "pipe", "pipe"] })
+const bridge = spawn("node", ["build/server.mjs"], { env: { PATH: process.env.PATH, PORT: "18900", BRIDGE_SECRET: SECRET, XAI_API_KEY: "fake-key", XAI_REALTIME_URL: "ws://127.0.0.1:18901", APP_URL: "http://127.0.0.1:18902", SUPABASE_URL: "http://127.0.0.1:18903", SUPABASE_SERVICE_ROLE_KEY: "fake-service-role", APP_TIMEOUT_MS: "1500", XAI_FIRST_AUDIO_MS: "2000" }, stdio: ["ignore", "pipe", "pipe"] })
 let logs = ""; bridge.stdout.on("data", d => logs += d); bridge.stderr.on("data", d => logs += d)
 await wait(600)
 
@@ -248,8 +255,7 @@ check("fin d'appel · RDV créé plus tôt dans l'appel : une seule phrase de fi
 r = await bookCall("taken")
 check("update60 · créneau vraiment pris : refus métier + alternatives", sc.bookOut?.ok === false && sc.bookOut.reason === "taken" && sc.bookOut.alternatives?.length === 1 && !sc.bookOut.instruction)
 check("update60 · créneau pris : pas de faux RDV confirmé (à rappeler, rdv_date vide)", r.row.statut === "a_rappeler" && r.row.rdv_date === null && r.appts === 0 && r.closings.length === 0)
-r = await bookCall("timeout", 2600)
-await wait(4500) // la 2e tentative de réservation (lente) de cet appel se termine ici, pas pendant les scénarios suivants
+r = await bookCall("timeout", 14500) // 1,5 s + 12 s : les deux tentatives expirent avant la fin de l'appel
 check("update60 · agenda trop lent : souci technique, jamais « créneau pris »", sc.bookOut?.ok === false && sc.bookOut.reason === "technical" && /Ne dis JAMAIS que le créneau est pris/.test(sc.bookOut.instruction || "") && !sc.bookOut.alternatives?.length)
 check("update60 · agenda trop lent : fiche à rappeler + note RDV non confirmé", r.row.statut === "a_rappeler" && r.row.rappel_souhaite === true && r.row.rdv_date === null && /NON confirmé \(2026-11-19 à 08:00\)/.test(r.row.notes || "") && r.appts === 0)
 r = await bookCall("error")
@@ -292,6 +298,49 @@ await fakeCall(good, "CA-raccroche", 4200)
 await wait(1100)
 const hang = sbSeen.calls.slice(h0).filter(x => x.statut).pop() || {}
 check("raccroché sans save_call : « Client inconnu », téléphone de l'appelant, aucune adresse devinée", hang.nom_client === "Client inconnu" && hang.telephone_client === "+33612345678" && hang.adresse === null && hang.statut === "a_rappeler")
+
+// ---------- Repli xAI : l'appelant ne reste jamais dans le vide ----------
+/** Appel dont le flux peut être fermé par le relais : on mesure quand, sans envoyer « stop » avant. */
+async function failCall(sid, maxWait = 5000) {
+  const got = { media: 0, closedByBridge: false, closedAfter: -1, stopSent: false }
+  const t0 = Date.now()
+  const tw = new WebSocket("ws://127.0.0.1:18900/twilio")
+  await new Promise(r => tw.on("open", r))
+  tw.on("message", raw => { const m = JSON.parse(raw.toString()); if (m.event === "media") got.media++ })
+  tw.on("close", () => { if (!got.stopSent) { got.closedByBridge = true; got.closedAfter = Date.now() - t0 } })
+  const exp = Math.floor(Date.now() / 1000) + 120
+  tw.send(JSON.stringify({ event: "connected", protocol: "Call", version: "1.0.0" }))
+  tw.send(JSON.stringify({ event: "start", streamSid: "MZ1", start: { streamSid: "MZ1", callSid: sid, customParameters: { artisan_id: ARTISAN, call_sid: sid, from: "+33612345678", exp: String(exp), token: good(exp, sid) } } }))
+  const iv = setInterval(() => { if (tw.readyState === WebSocket.OPEN) tw.send(JSON.stringify({ event: "media", streamSid: "MZ1", media: { track: "inbound", payload: Buffer.alloc(160, 0x7f).toString("base64") } })) }, 100)
+  while (Date.now() - t0 < maxWait && !got.closedByBridge) await wait(50)
+  clearInterval(iv)
+  if (!got.closedByBridge) { got.stopSent = true; tw.send(JSON.stringify({ event: "stop", streamSid: "MZ1" })) }
+  await wait(1500) // fin d'appel côté relais (750 ms + écritures + notification)
+  return got
+}
+const failRow = (n0) => sbSeen.calls.slice(n0).filter(x => x.statut).pop() || {}
+const isTechRow = (row) => row.statut === "a_rappeler" && row.rappel_souhaite === true && row.motif === "Appel interrompu (souci technique)" && row.telephone_client === "+33612345678" && /Souci technique de la réceptionniste/.test(row.resume || "")
+
+xaiMode = "mute"
+let n0 = sbSeen.calls.length, f0 = api.notifies.length
+let fc = await failCall("CA-xai-muet")
+check("repli xAI muet : le relais ferme le flux Twilio (≈ 2 s) → message de secours joué par Twilio", fc.closedByBridge && fc.closedAfter >= 1800 && fc.closedAfter < 4000)
+check("repli xAI muet : fiche « à rappeler » (souci technique, numéro de l'appelant), même pour un appel court", isTechRow(failRow(n0)))
+check("repli xAI muet : artisan notifié comme un appel normal (à rappeler)", api.notifies.slice(f0).some(n => n.type === "call" && n.rappel_souhaite === true && n.telephone === "+33612345678"))
+check("repli xAI muet : log explicite", /\[xai\] repli : aucun son de xAI après 2000 ms/.test(logs))
+
+xaiMode = "drop"
+n0 = sbSeen.calls.length; f0 = api.notifies.length
+fc = await failCall("CA-xai-coupe")
+check("repli xAI coupé après l'accueil : flux fermé tout de suite par le relais", fc.closedByBridge && fc.media >= 1 && fc.closedAfter < 2000)
+check("repli xAI coupé : fiche « à rappeler » + notification", isTechRow(failRow(n0)) && api.notifies.slice(f0).some(n => n.type === "call" && n.rappel_souhaite === true))
+check("repli xAI coupé : log explicite", /\[xai\] repli : xAI coupé pendant l'appel/.test(logs))
+
+xaiMode = "drop-first"
+const replis = (logs.match(/\[xai\] repli :/g) || []).length
+const vr = await fakeCall(good, "CA-xai-retry", 600)
+check("xAI coupé avant l'accueil : une reconnexion, accueil joué, pas de repli", /\[xai\] nouvelle tentative de connexion/.test(logs) && vr.media >= 1 && (logs.match(/\[xai\] repli :/g) || []).length === replis)
+xaiMode = "ok"
 
 // En dernier : la base refuse « rdv_confirme » → la fiche est quand même écrite, en « rdv_pris ».
 rejectRdv = true

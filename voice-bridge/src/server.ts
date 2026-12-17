@@ -30,6 +30,10 @@ const PROFILE_WAIT_COLD_MS = Number(E.PROFILE_WAIT_COLD_MS || 1500)
 const SESSION_ACK_MS = Number(E.SESSION_ACK_MS || 2500)
 // WS xAI pré-ouvert dès la connexion Twilio, avant le « start » (jeton pas encore vérifié) : borné en nombre et en durée.
 const PREAUTH_MS = 5000
+// Repli si xAI est injoignable, muet ou coupé : sans premier son de la réceptionniste dans ce délai (après le « start » Twilio),
+// ou si xAI coupe en cours d'appel, le relais ferme le flux. Twilio joue alors le message de secours écrit après </Connect>
+// (api/twilio-voice), et la fiche « à rappeler » est enregistrée + l'artisan notifié (bilan de secours).
+const XAI_FIRST_AUDIO_MS = Number(E.XAI_FIRST_AUDIO_MS || 6000)
 const MAX_PREOPEN = 6
 let preopenPending = 0
 // save_call attend la fin de la réponse xAI qui l'a émis : un book_appointment de la même réponse passe ainsi toujours avant.
@@ -145,6 +149,8 @@ function handleCall(tw: WebSocket) {
   const startedAt = Date.now()
   let assistantBuf = "", greeting = true
   let maxTimer: NodeJS.Timeout | null = null
+  // Repli xAI : une seule reconnexion avant l'accueil ; raison du repli (vide = pas de repli).
+  let xaiRetried = false, xaiFailed = "", failTimer: NodeJS.Timeout | null = null
   // update60 : rendez-vous réellement créé pendant l'appel (seule source de vérité pour rdv_pris / rdv_date)
   let booked: { start: string; appointmentId: string | null } | null = null
   let bookFailed: string | null = null
@@ -516,14 +522,48 @@ function handleCall(tw: WebSocket) {
     }
   }
 
+  /** Repli : xAI injoignable, muet ou coupé. On ferme le flux Twilio (le TwiML continue après </Connect> :
+      message de secours + messagerie) ; finish() enregistre la fiche « à rappeler » et notifie l'artisan. */
+  function failXai(why: string) {
+    if (closed || xaiFailed) return
+    xaiFailed = why
+    log("[xai] repli :", why, "→ fin du flux, message de secours Twilio", since(), "call", tag())
+    const ws = xai
+    xai = null
+    try { ws?.close() } catch { /* */ }
+    tw.close()
+  }
+
+  /** Nouvelle connexion xAI : la session (voix, prompt) sera renvoyée à l'ouverture. */
+  const resetSession = () => {
+    sessionSent = false; lastSession = ""; askedVoices.length = 0
+    if (ackTimer) { clearTimeout(ackTimer); ackTimer = null }
+  }
+
   /** Ouvre le WS xAI. Appelé dès la connexion Twilio (avant « start ») pour gagner le temps de connexion. */
   function openXai() {
     if (xai || closed) return
     const ws = new WebSocket(XAI_URL, { headers: { Authorization: `Bearer ${E.XAI_API_KEY || ""}` } })
     xai = ws
-    ws.on("open", () => { latency("xai open"); startSession() })
-    ws.on("message", onXai)
-    ws.on("close", (c) => { log("[xai] close", c, "call", tag()); if (!closed) tw.close() })
+    ws.on("open", () => { if (xai !== ws) return; latency("xai open"); startSession() })
+    ws.on("message", (raw) => { if (xai === ws) onXai(raw) })
+    ws.on("close", (c) => {
+      log("[xai] close", c, "call", tag())
+      if (xai !== ws) return // connexion déjà remplacée ou fermée par le relais
+      xai = null
+      if (closed) return
+      // Pas encore de « start » Twilio (connexion pré-ouverte) : start() rouvrira la connexion.
+      if (!artisanId) return
+      // Coupure avant l'accueil : une seule nouvelle tentative (toujours bornée par XAI_FIRST_AUDIO_MS).
+      if (!ready && !xaiRetried) {
+        xaiRetried = true
+        resetSession()
+        log("[xai] nouvelle tentative de connexion", since(), "call", tag())
+        openXai()
+        return
+      }
+      failXai(ready ? "xAI coupé pendant l'appel" : "xAI injoignable")
+    })
     ws.on("error", e => log("[xai] ws error", e.message, "call", tag()))
   }
 
@@ -557,6 +597,7 @@ function handleCall(tw: WebSocket) {
 
     if (closed) return
     openXai()
+    failTimer = setTimeout(() => { if (!firstAudioLogged) failXai(`aucun son de xAI après ${XAI_FIRST_AUDIO_MS} ms`) }, XAI_FIRST_AUDIO_MS)
     maxTimer = setTimeout(() => { log("[call] durée max atteinte"); tw.close() }, MAX_CALL_S * 1000)
   }
 
@@ -573,6 +614,7 @@ function handleCall(tw: WebSocket) {
     closed = true
     clearTimeout(preAuthTimer); releasePreopen()
     if (maxTimer) clearTimeout(maxTimer)
+    if (failTimer) clearTimeout(failTimer)
     if (profileTimer) clearTimeout(profileTimer)
     if (ackTimer) clearTimeout(ackTimer)
     try { xai?.close() } catch { /* */ }
@@ -589,11 +631,13 @@ function handleCall(tw: WebSocket) {
         // Raccroché juste après le save_call de l'IA, avant son exécution : c'est ce bilan-là qu'on enregistre.
         try { await saveCall(pendingSave.arguments ? JSON.parse(pendingSave.arguments) : {}) } catch (e) { log("[call] save_call au raccroché", e) }
       }
-      if (!saved && duration > 4) {
-        // L'IA n'a pas appelé save_call (appelant qui raccroche) : bilan de secours. Le nom et l'adresse viennent
+      if (!saved && (duration > 4 || xaiFailed)) {
+        // L'IA n'a pas appelé save_call (appelant qui raccroche, ou xAI en panne) : bilan de secours. Le nom et l'adresse viennent
         // de book_appointment s'il a eu lieu ; sinon « Client inconnu » + numéro de l'appelant.
         const inferred = debriefFromTranscript(lines, from, booked)
-        await saveCall({ ...inferred, nom_client: bookedClient, adresse: bookedAddr, ville: bookedVille, rdv_pris: !!booked, rappel_souhaite: !booked, urgence: "normal" })
+        // Repli xAI : toujours une fiche « à rappeler », même pour un appel très court.
+        const tech = xaiFailed ? { motif: "Appel interrompu (souci technique)", resume: `Souci technique de la réceptionniste : l'appel a été interrompu et l'appelant a entendu un message de secours. ${inferred.resume}` } : {}
+        await saveCall({ ...inferred, ...tech, nom_client: bookedClient, adresse: bookedAddr, ville: bookedVille, rdv_pris: !!booked, rappel_souhaite: xaiFailed ? true : !booked, urgence: "normal" })
       } else if (saved) {
         // Fiche déjà enregistrée par save_call : on ne réécrit que la transcription finale et la durée
         // (nom, adresse, motif, résumé restent ceux de save_call), plus le rendez-vous s'il a été créé après.

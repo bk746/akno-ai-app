@@ -862,6 +862,7 @@ var PROFILE_WAIT_MS = Number(E.PROFILE_WAIT_MS || 300);
 var PROFILE_WAIT_COLD_MS = Number(E.PROFILE_WAIT_COLD_MS || 1500);
 var SESSION_ACK_MS = Number(E.SESSION_ACK_MS || 2500);
 var PREAUTH_MS = 5e3;
+var XAI_FIRST_AUDIO_MS = Number(E.XAI_FIRST_AUDIO_MS || 6e3);
 var MAX_PREOPEN = 6;
 var preopenPending = 0;
 var SAVE_DEFER_MS = Number(E.SAVE_DEFER_MS || 400);
@@ -962,6 +963,7 @@ function handleCall(tw) {
   const startedAt = Date.now();
   let assistantBuf = "", greeting = true;
   let maxTimer = null;
+  let xaiRetried = false, xaiFailed = "", failTimer = null;
   let booked = null;
   let bookFailed = null;
   let bookQueue = Promise.resolve();
@@ -1330,18 +1332,53 @@ function handleCall(tw) {
       }
     }
   }
+  function failXai(why) {
+    if (closed || xaiFailed) return;
+    xaiFailed = why;
+    log("[xai] repli :", why, "\u2192 fin du flux, message de secours Twilio", since(), "call", tag());
+    const ws = xai;
+    xai = null;
+    try {
+      ws?.close();
+    } catch {
+    }
+    tw.close();
+  }
+  const resetSession = () => {
+    sessionSent = false;
+    lastSession = "";
+    askedVoices.length = 0;
+    if (ackTimer) {
+      clearTimeout(ackTimer);
+      ackTimer = null;
+    }
+  };
   function openXai() {
     if (xai || closed) return;
     const ws = new WebSocket(XAI_URL, { headers: { Authorization: `Bearer ${E.XAI_API_KEY || ""}` } });
     xai = ws;
     ws.on("open", () => {
+      if (xai !== ws) return;
       latency("xai open");
       startSession();
     });
-    ws.on("message", onXai);
+    ws.on("message", (raw) => {
+      if (xai === ws) onXai(raw);
+    });
     ws.on("close", (c) => {
       log("[xai] close", c, "call", tag());
-      if (!closed) tw.close();
+      if (xai !== ws) return;
+      xai = null;
+      if (closed) return;
+      if (!artisanId) return;
+      if (!ready && !xaiRetried) {
+        xaiRetried = true;
+        resetSession();
+        log("[xai] nouvelle tentative de connexion", since(), "call", tag());
+        openXai();
+        return;
+      }
+      failXai(ready ? "xAI coup\xE9 pendant l'appel" : "xAI injoignable");
     });
     ws.on("error", (e) => log("[xai] ws error", e.message, "call", tag()));
   }
@@ -1388,6 +1425,9 @@ function handleCall(tw) {
     });
     if (closed) return;
     openXai();
+    failTimer = setTimeout(() => {
+      if (!firstAudioLogged) failXai(`aucun son de xAI apr\xE8s ${XAI_FIRST_AUDIO_MS} ms`);
+    }, XAI_FIRST_AUDIO_MS);
     maxTimer = setTimeout(() => {
       log("[call] dur\xE9e max atteinte");
       tw.close();
@@ -1410,6 +1450,7 @@ function handleCall(tw) {
     clearTimeout(preAuthTimer);
     releasePreopen();
     if (maxTimer) clearTimeout(maxTimer);
+    if (failTimer) clearTimeout(failTimer);
     if (profileTimer) clearTimeout(profileTimer);
     if (ackTimer) clearTimeout(ackTimer);
     try {
@@ -1434,9 +1475,10 @@ function handleCall(tw) {
           log("[call] save_call au raccroch\xE9", e);
         }
       }
-      if (!saved && duration > 4) {
+      if (!saved && (duration > 4 || xaiFailed)) {
         const inferred = debriefFromTranscript(lines, from, booked);
-        await saveCall({ ...inferred, nom_client: bookedClient, adresse: bookedAddr, ville: bookedVille, rdv_pris: !!booked, rappel_souhaite: !booked, urgence: "normal" });
+        const tech = xaiFailed ? { motif: "Appel interrompu (souci technique)", resume: `Souci technique de la r\xE9ceptionniste : l'appel a \xE9t\xE9 interrompu et l'appelant a entendu un message de secours. ${inferred.resume}` } : {};
+        await saveCall({ ...inferred, ...tech, nom_client: bookedClient, adresse: bookedAddr, ville: bookedVille, rdv_pris: !!booked, rappel_souhaite: xaiFailed ? true : !booked, urgence: "normal" });
       } else if (saved) {
         const patch = { transcript: transcriptText(lines) || null, duration };
         if (booked && !rdvSaved) Object.assign(patch, rdvFields());
