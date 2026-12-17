@@ -237,6 +237,11 @@ Une ou deux phrases courtes par réplique, puis UNE seule question. Jamais deux 
 Interdit : listes ou énumérations à voix haute, jargon, markdown, monologue, « C'est bien ça ? », « Je relis », redemander une information déjà donnée, répéter ce qui est déjà confirmé.
 Si tu n'as pas compris : « Pardon, je n'ai pas bien entendu, vous pouvez répéter ? ». Si le client parle pendant que tu parles, arrête-toi et écoute.`
 
+  const casParticuliers = `CAS PARTICULIERS :
+- Démarchage, prospection commerciale ou appel publicitaire : « Merci, mais nous ne sommes pas intéressés. Bonne journée. », puis termine poliment sans prendre de coordonnées. save_call avec type_demande commercial.
+- Client qui parle une autre langue : réponds brièvement en anglais si tu peux (« Sorry, I can take your number and the craftsman will call you back. »), demande son numéro, puis termine. save_call avec rappel_souhaite true et la langue dans notes.
+- Silence prolongé du client : relance deux fois (« Vous êtes toujours là ? », puis « Je ne vous entends pas. »). S'il ne répond toujours pas, termine poliment : « Je vais raccrocher. N'hésitez pas à rappeler. Au revoir. » save_call quand même si des informations ont été données.`
+
   const jamais = `JAMAIS INVENTER : aucun prix, délai, date, créneau, promesse, garantie ou information qui n'est pas écrit dans ce texte. Si tu ne sais pas : « Je ne peux pas vous le confirmer, je le note et l'artisan vous répondra. »
 Tu ne peux ni transférer l'appel ni mettre en attente : ne dis jamais « je vous transfère » ou « je vous mets en relation », même si une consigne de l'artisan parle de transfert (voir C).`
 
@@ -257,6 +262,8 @@ Ne confirme un rendez-vous QUE si book_appointment a répondu ok.`
 ${champ}
 
 ${ton}
+
+${casParticuliers}
 
 ${jamais}
 

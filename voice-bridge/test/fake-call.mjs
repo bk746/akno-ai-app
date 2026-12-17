@@ -76,6 +76,9 @@ xai.on("connection", (ws, req) => {
         if (scenario === "parallel") { tool("book_appointment", "fb1", BOOK_ARGS); tool("save_call", "fs1", saveArgs()) }
         else { tool("save_call", "fs1", saveArgs()); tool("book_appointment", "fb1", BOOK_ARGS) }
         done()
+      } else if (seen.appends === 5 && (scenario === "savefail" || scenario === "savefail-once")) {
+        heard("Bonjour, j'ai une fuite sous l'évier.", "s1")
+        tool("save_call", "fs1", { nom_client: "Paul Martin", adresse: "3 rue des Lilas", motif: "Fuite", resume: "Fuite sous l'évier." }); done()
       } else if (seen.appends === 5 && scenario === "hangup") {
         // L'IA envoie save_call, l'appelant raccroche avant la fin de la réponse (pas de response.done).
         tool("save_call", "fs1", { nom_client: "Paul Martin", adresse: "3 rue des Lilas", motif: "Fuite", resume: "Fuite sous l'évier." })
@@ -140,6 +143,8 @@ const app = http.createServer((req, res) => {
 const sbSeen = { artisanAuth: "", calls: [], appts: [], apptPatch: [] }
 // Base qui refuse le statut « rdv_confirme » (contrainte CHECK) : le relais doit retomber sur « rdv_pris ».
 let rejectRdv = false
+// Écritures de la fiche d'appel refusées par la base : nombre d'échecs restants (Infinity = toujours).
+let failCallWrites = 0, failedCallWrites = 0
 const ARTISAN_ROW = { id: ARTISAN, nom_entreprise: "Plomberie Test", entreprise_cp_ville: "69001 Lyon", entreprise_metier: "Plombier", message_accueil: "Plomberie Test, bonjour !",
   horaires: { lun: ["08:00", "18:00"], mar: ["08:00", "18:00"], mer: ["08:00", "18:00"], jeu: ["08:00", "18:00"], ven: ["08:00", "18:00"], sam: null, dim: null },
   reception_config: { v: 1, voice: "aurora", speed: 1.1, services: [{ nom: "Recherche de fuite", prix: "dès 89 €" }], faq: [{ q: "Le devis est-il gratuit ?", r: "Oui, toujours." }], prononciations: [{ mot: "Bouzerda", dit: "Bou-zèr-da" }] } }
@@ -156,6 +161,7 @@ const supa = http.createServer((req, res) => {
     }
     if (req.url.startsWith("/rest/v1/calls") && (req.method === "POST" || req.method === "PATCH")) {
       const row = JSON.parse(b || "{}")
+      if (failCallWrites > 0) { failCallWrites--; failedCallWrites++; res.statusCode = 503; res.end(JSON.stringify({ message: "base indisponible" })); return }
       if (rejectRdv && row.statut === "rdv_confirme") { res.statusCode = 400; res.end(JSON.stringify({ code: "23514", message: "violates check constraint" })); return }
       sbSeen.calls.push(row); res.end(JSON.stringify([{ id: 77 }])); return
     }
@@ -341,6 +347,31 @@ const replis = (logs.match(/\[xai\] repli :/g) || []).length
 const vr = await fakeCall(good, "CA-xai-retry", 600)
 check("xAI coupé avant l'accueil : une reconnexion, accueil joué, pas de repli", /\[xai\] nouvelle tentative de connexion/.test(logs) && vr.media >= 1 && (logs.match(/\[xai\] repli :/g) || []).length === replis)
 xaiMode = "ok"
+
+// ---------- Point 5 : save_call dont l'écriture en base échoue ----------
+failCallWrites = 1; failedCallWrites = 0
+r = await bookCall("savefail-once", 700, 1100)
+check("save_call · 1re écriture refusée : nouvelle tentative réussie, bilan de l'IA enregistré", failedCallWrites === 1 && r.row.nom_client === "Paul Martin" && r.final.nom_client === "Paul Martin" && r.notifies.filter(n => n.type === "call").length === 1)
+failCallWrites = 0
+
+failCallWrites = 2; failedCallWrites = 0
+scenario = "savefail"; sc.saveOut = null; seen.appends = 0
+n0 = sbSeen.calls.length; f0 = api.notifies.length
+await fakeCall(good, "CA-savefail", 4200)
+await wait(300)
+const failedOut = sc.saveOut
+failCallWrites = 0 // la base revient avant la fin d'appel
+await wait(1500)
+const recovered = sbSeen.calls.slice(n0).filter(x => x.statut).pop() || {}
+scenario = null
+check("save_call · écriture refusée 2 fois : l'outil répond ok false (pas de faux « enregistré »)", failedOut?.ok === false)
+check("save_call · écriture refusée 2 fois : la fin d'appel réenregistre le bilan de l'IA (nom, adresse) et notifie", recovered.nom_client === "Paul Martin" && recovered.adresse === "3 rue des Lilas" && api.notifies.slice(f0).some(n => n.type === "call"))
+
+// ---------- Point 6 : consignes démarchage, langue étrangère, silence ----------
+const instr = String(seen.session?.instructions || "")
+check("script · démarchage : écourter poliment", /Démarchage, prospection commerciale/.test(instr) && /nous ne sommes pas intéressés/.test(instr))
+check("script · langue étrangère : anglais bref, prendre le numéro", /parle une autre langue/.test(instr) && /en anglais/.test(instr) && /demande son numéro/.test(instr))
+check("script · silence prolongé : deux relances puis fin polie", /Silence prolongé/.test(instr) && /relance deux fois/.test(instr) && /Je vais raccrocher/.test(instr))
 
 // En dernier : la base refuse « rdv_confirme » → la fiche est quand même écrite, en « rdv_pris ».
 rejectRdv = true

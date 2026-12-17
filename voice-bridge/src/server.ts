@@ -17,7 +17,7 @@ import { verifyToken } from "./token"
 const E = process.env
 const PORT = Number(E.PORT || 8080)
 const XAI_URL = E.XAI_REALTIME_URL || "wss://api.x.ai/v1/realtime?model=grok-voice-latest"
-const APP_URL = (E.APP_URL || "https://akno-ai-app-v2.vercel.app").replace(/\/$/, "")
+const APP_URL = (E.APP_URL || "https://akno-app-end.vercel.app").replace(/\/$/, "")
 const SB_URL = (E.SUPABASE_URL || "").replace(/\/$/, "")
 const SB_KEY = E.SUPABASE_SERVICE_ROLE_KEY || ""
 const MAX_CALL_S = Number(E.MAX_CALL_SECONDS || 900)
@@ -165,6 +165,8 @@ function handleCall(tw: WebSocket) {
   const deferredTools: Json[] = []
   /** save_call en cours d'écriture (il peut attendre la fin d'une réservation) : la fin d'appel l'attend. */
   let saving: Promise<unknown> | null = null
+  /** Bilan de l'IA dont l'écriture a échoué deux fois : la fin d'appel le réessaie avant le bilan de secours. */
+  let failedSaveArgs: Json | null = null
   let deferTimer: NodeJS.Timeout | null = null
   /** Transcriptions de l'appelant par item xAI : une transcription partielle est remplacée par la suivante. */
   const userItems = new Map<string, Line>()
@@ -277,7 +279,18 @@ function handleCall(tw: WebSocket) {
       transcript: transcriptText(lines) || null,
       duration: Math.round((Date.now() - startedAt) / 1000),
     }
-    const id = await upsertCall(row)
+    let id = await upsertCall(row)
+    // Écriture refusée ou base injoignable : une nouvelle tentative. Sans succès, saved reste faux :
+    // la fin d'appel réessaie (bilan de l'IA en attente, sinon bilan de secours).
+    if (!id) {
+      log("[call] fiche d'appel non enregistrée, nouvelle tentative", "call", tag())
+      id = await upsertCall(row)
+    }
+    if (!id) {
+      failedSaveArgs = args
+      log("[call] fiche d'appel non enregistrée après 2 tentatives", "call", tag())
+      return { ok: false, error: "Enregistrement impossible pour le moment." }
+    }
     saved = true
     rdvSaved = !!booked && !!id
     await linkAppointment()
@@ -630,6 +643,10 @@ function handleCall(tw: WebSocket) {
       if (!saved && pendingSave) {
         // Raccroché juste après le save_call de l'IA, avant son exécution : c'est ce bilan-là qu'on enregistre.
         try { await saveCall(pendingSave.arguments ? JSON.parse(pendingSave.arguments) : {}) } catch (e) { log("[call] save_call au raccroché", e) }
+      }
+      if (!saved && !pendingSave && failedSaveArgs) {
+        // save_call de l'IA exécuté mais non écrit en base : on réessaie ce bilan-là (nom, adresse), pas le bilan de secours.
+        try { await saveCall(failedSaveArgs) } catch (e) { log("[call] nouvelle tentative du bilan de l'IA", e) }
       }
       if (!saved && (duration > 4 || xaiFailed)) {
         // L'IA n'a pas appelé save_call (appelant qui raccroche, ou xAI en panne) : bilan de secours. Le nom et l'adresse viennent

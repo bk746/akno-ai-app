@@ -495,6 +495,10 @@ L'accueil vient d'\xEAtre jou\xE9 : ne te pr\xE9sente pas \xE0 nouveau. Si on te
 Une ou deux phrases courtes par r\xE9plique, puis UNE seule question. Jamais deux questions \xE0 la fois. Varie les petits mots (\xAB D'accord \xBB, \xAB Tr\xE8s bien \xBB, \xAB Entendu \xBB, \xAB Je note \xBB).
 Interdit : listes ou \xE9num\xE9rations \xE0 voix haute, jargon, markdown, monologue, \xAB C'est bien \xE7a ? \xBB, \xAB Je relis \xBB, redemander une information d\xE9j\xE0 donn\xE9e, r\xE9p\xE9ter ce qui est d\xE9j\xE0 confirm\xE9.
 Si tu n'as pas compris : \xAB Pardon, je n'ai pas bien entendu, vous pouvez r\xE9p\xE9ter ? \xBB. Si le client parle pendant que tu parles, arr\xEAte-toi et \xE9coute.`;
+  const casParticuliers = `CAS PARTICULIERS :
+- D\xE9marchage, prospection commerciale ou appel publicitaire : \xAB Merci, mais nous ne sommes pas int\xE9ress\xE9s. Bonne journ\xE9e. \xBB, puis termine poliment sans prendre de coordonn\xE9es. save_call avec type_demande commercial.
+- Client qui parle une autre langue : r\xE9ponds bri\xE8vement en anglais si tu peux (\xAB Sorry, I can take your number and the craftsman will call you back. \xBB), demande son num\xE9ro, puis termine. save_call avec rappel_souhaite true et la langue dans notes.
+- Silence prolong\xE9 du client : relance deux fois (\xAB Vous \xEAtes toujours l\xE0 ? \xBB, puis \xAB Je ne vous entends pas. \xBB). S'il ne r\xE9pond toujours pas, termine poliment : \xAB Je vais raccrocher. N'h\xE9sitez pas \xE0 rappeler. Au revoir. \xBB save_call quand m\xEAme si des informations ont \xE9t\xE9 donn\xE9es.`;
   const jamais = `JAMAIS INVENTER : aucun prix, d\xE9lai, date, cr\xE9neau, promesse, garantie ou information qui n'est pas \xE9crit dans ce texte. Si tu ne sais pas : \xAB Je ne peux pas vous le confirmer, je le note et l'artisan vous r\xE9pondra. \xBB
 Tu ne peux ni transf\xE9rer l'appel ni mettre en attente : ne dis jamais \xAB je vous transf\xE8re \xBB ou \xAB je vous mets en relation \xBB, m\xEAme si une consigne de l'artisan parle de transfert (voir C).`;
   const questions = ui.questions.length ? `
@@ -510,6 +514,8 @@ Ne confirme un rendez-vous QUE si book_appointment a r\xE9pondu ok.` : `A \u2014
 ${champ}
 
 ${ton}
+
+${casParticuliers}
 
 ${jamais}
 
@@ -854,7 +860,7 @@ function verifyToken(secret, p, now = Date.now()) {
 var E = process.env;
 var PORT = Number(E.PORT || 8080);
 var XAI_URL = E.XAI_REALTIME_URL || "wss://api.x.ai/v1/realtime?model=grok-voice-latest";
-var APP_URL = (E.APP_URL || "https://akno-ai-app-v2.vercel.app").replace(/\/$/, "");
+var APP_URL = (E.APP_URL || "https://akno-app-end.vercel.app").replace(/\/$/, "");
 var SB_URL = (E.SUPABASE_URL || "").replace(/\/$/, "");
 var SB_KEY = E.SUPABASE_SERVICE_ROLE_KEY || "";
 var MAX_CALL_S = Number(E.MAX_CALL_SECONDS || 900);
@@ -973,6 +979,7 @@ function handleCall(tw) {
   let toolsRunning = 0, batchSaved = false, batchBookFailed = false, closingSaid = false;
   const deferredTools = [];
   let saving = null;
+  let failedSaveArgs = null;
   let deferTimer = null;
   const userItems = /* @__PURE__ */ new Map();
   let sttLogged = false;
@@ -1076,7 +1083,16 @@ function handleCall(tw) {
       transcript: transcriptText(lines) || null,
       duration: Math.round((Date.now() - startedAt) / 1e3)
     };
-    const id = await upsertCall(row);
+    let id = await upsertCall(row);
+    if (!id) {
+      log("[call] fiche d'appel non enregistr\xE9e, nouvelle tentative", "call", tag());
+      id = await upsertCall(row);
+    }
+    if (!id) {
+      failedSaveArgs = args;
+      log("[call] fiche d'appel non enregistr\xE9e apr\xE8s 2 tentatives", "call", tag());
+      return { ok: false, error: "Enregistrement impossible pour le moment." };
+    }
     saved = true;
     rdvSaved = !!booked && !!id;
     await linkAppointment();
@@ -1473,6 +1489,13 @@ function handleCall(tw) {
           await saveCall(pendingSave.arguments ? JSON.parse(pendingSave.arguments) : {});
         } catch (e) {
           log("[call] save_call au raccroch\xE9", e);
+        }
+      }
+      if (!saved && !pendingSave && failedSaveArgs) {
+        try {
+          await saveCall(failedSaveArgs);
+        } catch (e) {
+          log("[call] nouvelle tentative du bilan de l'IA", e);
         }
       }
       if (!saved && (duration > 4 || xaiFailed)) {
